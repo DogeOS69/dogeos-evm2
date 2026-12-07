@@ -1,0 +1,145 @@
+use crate::{
+    DogeOSEvm, DogeOSSpecId, DogeOSTransaction, chain::DogeOSChainContext, gas, handler,
+    instructions, precompile::dogeos_precompiles, transaction::DogeOSTxEnv,
+};
+use evm2::{
+    Evm, EvmConfig, EvmConfigSelector, EvmTypesHost, ExecutionConfig, Inspector, OpcodeConfig,
+    SpecId, env::BlockEnv, evm::DynDatabase,
+};
+
+/// evm2 type family for DogeOS execution.
+#[derive(Clone, Copy, Debug)]
+pub struct DogeOSTypes;
+
+impl EvmTypesHost for DogeOSTypes {
+    type ConfigSelector = DogeOSConfigSelector;
+    type SpecId = DogeOSSpecId;
+    type Tx = DogeOSTransaction;
+    type EvmExt = DogeOSChainContext;
+    type MessageExt = DogeOSMessageExt;
+    type MessageResultExt = ();
+    type TxEnvExt = DogeOSTxEnv;
+    type TxResultExt = ();
+    type BlockEnvExt = DogeOSBlockExt;
+    type Host<'a> = Evm<'a, Self>;
+}
+
+/// Represents the presence of the post-Merge header field. evm2 itself stores a concrete value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DogeOSBlockExt {
+    pub prevrandao_present: bool,
+}
+
+impl Default for DogeOSBlockExt {
+    fn default() -> Self {
+        Self {
+            prevrandao_present: true,
+        }
+    }
+}
+
+pub type DogeOSBlockEnv = BlockEnv<DogeOSTypes>;
+pub(crate) type DogeOSHost<'db> = Evm<'db, DogeOSTypes>;
+
+/// DogeOS frame metadata.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DogeOSMessageExt {
+    // execute_halted_message reports an already determined result to the inspector.
+    pub(crate) pre_halted: bool,
+}
+
+/// Fork selection for the evm2 interpreter.
+#[derive(Clone, Copy, Debug)]
+pub struct DogeOSConfigSelector;
+
+#[doc(hidden)]
+pub struct DogeOSConfig<const BASE: u32, const FORK: u32>;
+
+impl<const BASE: u32, const FORK: u32> EvmConfig<DogeOSTypes> for DogeOSConfig<BASE, FORK> {
+    const BASE_SPEC_ID: SpecId = SpecId::try_from_u32(BASE).unwrap();
+    const OPCODE_CONFIG: &'static OpcodeConfig<DogeOSTypes> =
+        &if FORK >= DogeOSSpecId::GALILEO as u32 {
+            instructions::opcode_config::<Self, true, true>()
+        } else if FORK >= DogeOSSpecId::CURIE as u32 {
+            instructions::opcode_config::<Self, true, false>()
+        } else {
+            instructions::opcode_config::<Self, false, false>()
+        };
+}
+
+impl EvmConfigSelector<DogeOSTypes> for DogeOSConfigSelector {
+    type Config<const BASE: u32, const FORK: u32> = DogeOSConfig<BASE, FORK>;
+
+    fn execution_config(spec: DogeOSSpecId) -> ExecutionConfig<DogeOSTypes> {
+        const SHANGHAI: u32 = SpecId::SHANGHAI as u32;
+        let config = if spec.enables(DogeOSSpecId::GALILEO) {
+            ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::GALILEO as u32 }>>(
+            )
+        } else if spec.enables(DogeOSSpecId::CURIE) {
+            ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::CURIE as u32 }>>()
+        } else {
+            ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::SHANGHAI as u32 }>>(
+            )
+        };
+        config.with_version(gas::version(spec, 1))
+    }
+}
+
+/// Builds an interpreter for a chain and applies fork transitions between blocks.
+#[derive(Clone, Copy, Debug)]
+pub struct DogeOSFactory {
+    pub chain_id: u64,
+}
+
+impl DogeOSFactory {
+    pub const fn new(chain_id: u64) -> Self {
+        Self { chain_id }
+    }
+
+    pub fn execution_config(self, spec: DogeOSSpecId) -> ExecutionConfig<DogeOSTypes> {
+        DogeOSConfigSelector::execution_config(spec).with_version(gas::version(spec, self.chain_id))
+    }
+
+    pub fn create<'db>(
+        self,
+        spec: DogeOSSpecId,
+        block: DogeOSBlockEnv,
+        database: impl DynDatabase + 'db,
+    ) -> DogeOSEvm<'db> {
+        DogeOSEvm::new(Evm::new_with_execution_config(
+            self.execution_config(spec),
+            spec,
+            block,
+            handler::registry(),
+            database,
+            dogeos_precompiles(spec),
+        ))
+    }
+
+    pub fn create_with_inspector<'db>(
+        self,
+        spec: DogeOSSpecId,
+        block: DogeOSBlockEnv,
+        database: impl DynDatabase + 'db,
+        inspector: impl Inspector<DogeOSTypes> + 'db,
+    ) -> DogeOSEvm<'db> {
+        let mut evm = self.create(spec, block, database);
+        evm.set_inspector(inspector);
+        evm
+    }
+
+    /// Reconfigures the interpreter while preserving its accepted-state overlay.
+    pub fn set_block(self, evm: &mut DogeOSEvm<'_>, spec: DogeOSSpecId, block: DogeOSBlockEnv) {
+        if evm.config_spec_id() == spec && evm.version().chain_id == self.chain_id {
+            evm.set_block(block);
+        } else {
+            evm.host.set_block_and_execution_config(
+                block,
+                self.execution_config(spec),
+                spec,
+                handler::registry(),
+                dogeos_precompiles(spec),
+            );
+        }
+    }
+}

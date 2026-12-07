@@ -1,0 +1,83 @@
+# Migration coverage
+
+The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a. The interpreter and instruction macro are pinned to [alloy-rs/evm2](https://github.com/alloy-rs/evm2/tree/1f79389deb300aa8b3257ade03c7e773ee865fc3), commit 1f79389deb300aa8b3257ade03c7e773ee865fc3.
+
+| Source module | Adapter or evm2 entry point | Ported rules |
+| --- | --- | --- |
+| spec | src/spec.rs, src/builder.rs | Forks 1 through 9, case-sensitive names, Shanghai baseline, TsukiV2 as the default. The caller selects the active fork. |
+| gas | src/gas.rs | Euclid adds the 25,000 authorization charge and 12,500 refund. Feynman adds the 21,000 calldata floor base and 10 gas per token, with one token for zero and four for nonzero bytes. Tsuki sets the 2²⁴ ordinary transaction cap. |
+| instructions | src/instructions.rs | Curie enables BASEFEE, TLOAD, TSTORE and MCOPY. Galileo enables CLZ. DIFFICULTY pushes zero, and SELFDESTRUCT halts as not activated. BLOCKHASH checks the last 256 ancestors, hashes the chain ID and number before Feynman, then uses the EIP-2935 ring buffer for 20 gas through Tsuki. The pre-TsukiV2 path warms the history account and, if account info already exposes an EIP-7702 designation, follows it. See [Historical BLOCKHASH on canonical DogeOS](#historical-blockhash-on-canonical-dogeos). TsukiV2 charges 120 gas total for a warm slot or 2,120 for a cold slot. It shares slot warmth with SLOAD and access lists, rolls it back with the enclosing frame, and leaves the history account's warmth alone. |
+| l1block | src/l1block.rs | Reads the active state overlay without warming the oracle or its slots. Carries forward pre-Curie calldata, Curie blob, Feynman compression-penalty, and Galileo compressed-size formulas. Caps the fee at 64 bits before Tsuki and 96 bits from Tsuki. |
+| chain | src/chain.rs | Stores the most recent oracle snapshot and the fork that initialized the system-call prewarm set. |
+| handler | src/handler.rs | Registry and sender checks for legacy, 2930, 1559, and Euclid 7702. Reads the oracle before sender validation. Through Tsuki, ordinary checks and the effective gas charge precede the L1 fee check against the remaining balance. TsukiV2 checks maximum gas payment plus value plus the L1 fee against the original balance using checked arithmetic. Authorization effects survive frame revert. The beneficiary receives full effective gas price times settled gas plus the L1 fee. |
+| handler, transaction | src/handler.rs, src/transaction.rs | L1 messages skip the ordinary cap and nonce comparison. They still check the block limit, intrinsic gas and the Feynman calldata floor on admission. From Euclid, insufficient value is handled as a first-frame OutOfFunds result. The receipt uses spent gas with no floor clamp or gas refund. The L1 fee oracle, sender gas charge, reimbursement, and beneficiary settlement are bypassed. Recovered messages carry the authenticated sender and calldata. |
+| transaction | src/transaction.rs | Typed 2718 dispatch and signed RLP plus compression inputs. The custom transaction kind is the L1 message. Blob transactions have no registry entry because the mapped spec is Shanghai. A normal registry transaction from the reserved system sender retains the source's L1-fee exemption. |
+| system_call | src/system_call.rs, DogeOSEvm::system_call, evm2 Evm::system_call | Calls the supplied system address and calldata with the system gas budget. Skips transaction validation, nonce changes, and fees. The default caller is the canonical system address. The adapter carries the initialized precompile warm set into the call and checks child value transfers. |
+| builder, evm, exec | src/builder.rs, src/evm.rs, src/value_guard.rs, native evm2 ExecutedTx | Creates a guarded interpreter with a downstream database and optional inspector. Checks recipient balance overflow before native CALL, CREATE and CREATE2 transfers. Fork changes keep accepted state. Callers can accept, stream, detach or discard state changes and use the same pipeline with owned or borrowed inspectors. |
+| precompile/addresses, precompile/mod | src/precompile/addresses.rs, src/precompile/mod.rs | Starts with addresses 1–9. SHA-256 halts on Shanghai and enables at Bernoulli. RIPEMD-160 halts before Tsuki, then accepts at most 32 bytes. BLAKE2F remains registered and halts at every fork. P256VERIFY activates at Euclid and changes to Osaka pricing at Galileo. Newly active addresses are prewarmed. |
+| precompile/hash, precompile/blake2, precompile/bn254, precompile/modexp | src/precompile/mod.rs, evm2 precompile implementations | BN254 pairing accepts at most 768 bytes before Feynman, then uses unrestricted Istanbul pairing. MODEXP limits each declared operand length to 32 bytes before Galileo, then uses Osaka pricing with its 1,024-byte limit and the source's error ordering. Cryptographic operations use evm2's provider. |
+| precompile/transfer | src/precompile/transfer.rs | Tsuki activates the native DOGE transfer at 0xfd. It checks static context, direct call, caller, gas and the 96-byte ABI input. Insufficient funds or receiver overflow revert with 9,000 gas consumed. A database failure aborts execution. Balance changes and warming are journaled. |
+
+## Downstream responsibilities
+
+The crate takes evm2 database and state-sink interfaces. A downstream block executor supplies the correct pre-state, canonical block environment, fork, transaction type, validated signer or aliased L1 sender, and original signed bytes and compression metadata. It runs the system calls at the chain's existing activation points and accepts state changes transaction by transaction. Ethereum blob transactions, sender recovery, L1-origin validation, compression, and system contract deployment are performed outside this adapter. Reth and stateless block verifier wiring belongs in the consuming repositories.
+
+## Frame value transfer guard
+
+The `DogeOSEvm` facade installs the DogeOS preflight hook for top-level calls and creates, for child CALL / CREATE / CREATE2 frames, and for execution under system calls. The check reads current balances from the overlay without warming either account. It passes through depth, insufficient funds, creator nonce overflow and creation collisions to the native frame runner. When a creation fails specifically on balance overflow, the nested creator nonce increments and the destination warms as in native create preparation. Both changes remain subject to the enclosing frame's rollback.
+
+Recipient overflow returns an exceptional halt with all frame execution gas spent, zero frame refund, empty output and no created address. A parent CALL or CREATE receives a zero result. The check runs before either balance changes, avoiding the legacy CALL path's unjournaled sender debit on overflow. Native DOGE transfers through the 0xfd precompile retain their own overflow check and revert behavior.
+
+### Geth comparison
+
+At Geth master commit `91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1`, `CanTransfer` checks only the sender's available balance. `Transfer` calls `SubBalance` before `AddBalance`. The recipient addition uses `uint256.Int.Add`, which wraps modulo 2^256, and `SetBalance` journals the previous balance. Both balance changes are journaled and roll back if an enclosing frame fails and reverts its snapshot. [Transfer](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/evm.go#L136), [balance update](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/state/state_object.go#L485).
+
+CALL and CREATE invoke `Transfer` on their value-transfer paths and continue execution in the absence of other errors. Recipient overflow causes neither an exceptional halt nor the resulting loss of all remaining frame gas. [CALL](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/vm/evm.go#L294), [CREATE](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/vm/evm.go#L624).
+
+| Implementation | CALL sender balance | CALL recipient balance | CALL outcome on recipient overflow |
+| --- | --- | --- | --- |
+| Pinned revm | Debited | Unchanged | Exceptional halt |
+| dogeos-evm2 | Unchanged | Unchanged | Exceptional halt |
+| Geth | Debited | Wraps modulo 2^256 | Continues absent other errors |
+
+The table covers CALL only. The legacy revm CREATE path had no sender-debit defect on overflow. These cases use synthetic balances near the U256 limit, beyond the supply reachable in canonical state. The Geth comparison is based on source inspection only. Geth was not run against the fixtures. Pinned revm remains the baseline for the 278-fixture suite.
+
+The pinned evm2 reports these halts as `InstrStop::InvalidFEOpcode` in results and traces. It classifies the stop as an exceptional halt with `is_out_of_gas()` false. Transaction-level settlement still uses the DogeOS handler.
+
+Trusted user hooks receive messages before the guard. Their modifications to the message feed the guard, and an override keeps evm2's behavior of skipping native frame execution. User callbacks can access the raw host as trusted instrumentation. A callback that starts execution on that host still gets guarded value transfers, with callbacks to the same user inspector suppressed until the original callback returns. The guard alone requests no instruction step hooks. System-call tracing stays opt-in.
+
+## Historical BLOCKHASH on canonical DogeOS
+
+Canonical DogeOS genesis predeploys the EIP-2935 history account at `0x0000f90827f1c53a10cb7a02335b175320002935` with ordinary contract bytecode (`HISTORY_STORAGE_CODE`) and nonce 1. The EIP-7702 authorization handler rejects accounts with nonempty code unless that code is already a delegation designation, and DogeOS disables SELFDESTRUCT.
+
+In valid canonical chain state, the history account therefore retains ordinary code. Whether that code is cached cannot affect delegation-target warming during historical BLOCKHASH. Artificial state overrides and custom genesis configurations that replace the history code fall outside this reasoning. The canonical DogeOS migration requires no upstream cache change or local cache tracking for this path.
+
+## Pinned evm2 API limits
+
+- EIP-7702 refunds are included in settlement and exposed as `DogeOSTxEnv::authorization_refund`. The evm2 inspector's aggregate refund counter omits the pre-execution refund for custom handlers because its setter is crate-private. This is a trace API limitation. The fixtures compare settled gas and balances and do not inspect the tracer.
+- evm2 represents memory ranges using u32, while the source's default build imposes no explicit hard cap.
+
+## Execution spec fixtures
+
+The [pinned DogeOS execution specs](https://github.com/DogeOS69/dogeos-execution-specs/tree/f368c0abf9953f53ac44a29da8406de40271a8fa) provide 252 transaction, four sequence, and 22 standalone L1 fee fixtures across the nine DogeOS forks. The `execution-specs` example uses `DogeOSFactory` and the guarded transaction path. The v1 protocol permits a null `chain_id` for typed EIP-2930, EIP-1559, and EIP-7702 transactions. Their consensus envelope types require a chain ID, so the example exits with an adapter error for that input. The pinned suite provides a chain ID for every typed transaction.
+
+The exact result is **269 matches, nine known differences, zero unexpected differences**. Each of the following cases occurs at Galileo, Tsuki, and TsukiV2. All other fields match, including gas in the nine overflow cases.
+
+| Case | Fields that differ from the reference |
+| --- | --- |
+| Top-level CALL to a recipient whose balance would overflow | Halt reason changes from `overflow_payment` to `invalid_fe_opcode`. The sender keeps the attempted value, leaving a balance of 70,000 instead of 69,993. |
+| Child CALL to a recipient whose balance would overflow | The calling contract keeps the attempted value, leaving a balance of 20 instead of 13. |
+| Top-level CREATE whose destination balance would overflow | Halt reason changes from `overflow_payment` to `invalid_fe_opcode`. |
+
+The EIP-7702 settlement cases match the full 12,500 gas refund, the capped 9,200 gas refund, and the calldata floor case with 61,000 gas used and zero effective refund. The fixtures cover transaction execution and fee accounting. Full block processing, historical replay, and trace output require separate verification.
+
+Use the [README commands](../README.md#execution-fixtures) to run the CI check locally. The [checker](../scripts/check-execution-specs.py) verifies the pinned manifest and applies the expected field changes only after checking their original values. A change on any other field, or the disappearance of an expected change, fails the check.
+
+To see the strict comparison against the original fixtures, run the upstream runner from the pinned checkout:
+
+```sh
+cd target/execution-specs
+python3 -B -m spec.runner check --adapter "$(pwd)/../debug/examples/execution-specs"
+```
+
+The strict command exits with nine failures for the overflow cases above.

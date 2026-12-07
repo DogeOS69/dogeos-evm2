@@ -1,0 +1,25 @@
+[package]
+name = "dogeos-evm2"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+description = "DogeOS execution rules on the evm2 interpreter"
+repository = "https://github.com/DogeOS69/dogeos-evm2"
+
+[dependencies]
+alloy-consensus = { version = "2.0.4", default-features = false }
+alloy-eips = { version = "2.0.4", default-features = false }
+alloy-primitives = { version = "1.5.7", default-features = false }
+evm2 = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257ade03c7e773ee865fc3", default-features = false }
+evm2-macros = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257ade03c7e773ee865fc3" }
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+default = ["std"]
+std = ["alloy-consensus/std", "alloy-eips/std", "alloy-primitives/std", "evm2/std", "serde?/std"]
+serde = ["dep:serde"]
