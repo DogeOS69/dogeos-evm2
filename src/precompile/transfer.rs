@@ -8,14 +8,14 @@ use evm2::{
 };
 
 use super::{Message, PrecompileOutput, halt};
-use crate::DogeOSEvm;
+use crate::builder::DogeOSHost;
 
 pub const NATIVE_DOGE_TOKEN_ADDRESS: Address = address!("530000000000000000000000000000000000d09e");
 pub const GAS_COST: u64 = 9_000;
 pub const ID: PrecompileId = PrecompileId::custom("TRANSFER");
 
 pub(super) fn run(
-    evm: &mut DogeOSEvm<'_>,
+    evm: &mut DogeOSHost<'_>,
     message: &Message,
     gas: &mut GasTracker,
 ) -> PrecompileResult {

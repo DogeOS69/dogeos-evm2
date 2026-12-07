@@ -1,6 +1,6 @@
 use crate::{
-    DogeOSSpecId, DogeOSTransaction, chain::DogeOSChainContext, gas, handler, instructions,
-    precompile::dogeos_precompiles, transaction::DogeOSTxEnv,
+    DogeOSEvm, DogeOSSpecId, DogeOSTransaction, chain::DogeOSChainContext, gas, handler,
+    instructions, precompile::dogeos_precompiles, transaction::DogeOSTxEnv,
 };
 use evm2::{
     Evm, EvmConfig, EvmConfigSelector, EvmTypesHost, ExecutionConfig, Inspector, OpcodeConfig,
@@ -16,7 +16,7 @@ impl EvmTypesHost for DogeOSTypes {
     type SpecId = DogeOSSpecId;
     type Tx = DogeOSTransaction;
     type EvmExt = DogeOSChainContext;
-    type MessageExt = ();
+    type MessageExt = DogeOSMessageExt;
     type MessageResultExt = ();
     type TxEnvExt = DogeOSTxEnv;
     type TxResultExt = ();
@@ -39,7 +39,14 @@ impl Default for DogeOSBlockExt {
 }
 
 pub type DogeOSBlockEnv = BlockEnv<DogeOSTypes>;
-pub type DogeOSEvm<'db> = Evm<'db, DogeOSTypes>;
+pub(crate) type DogeOSHost<'db> = Evm<'db, DogeOSTypes>;
+
+/// DogeOS frame metadata.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DogeOSMessageExt {
+    // execute_halted_message reports an already determined result to the inspector.
+    pub(crate) pre_halted: bool,
+}
 
 /// Fork selection for the evm2 interpreter.
 #[derive(Clone, Copy, Debug)]
@@ -99,14 +106,14 @@ impl DogeOSFactory {
         block: DogeOSBlockEnv,
         database: impl DynDatabase + 'db,
     ) -> DogeOSEvm<'db> {
-        Evm::new_with_execution_config(
+        DogeOSEvm::new(Evm::new_with_execution_config(
             self.execution_config(spec),
             spec,
             block,
             handler::registry(),
             database,
             dogeos_precompiles(spec),
-        )
+        ))
     }
 
     pub fn create_with_inspector<'db>(
@@ -126,7 +133,7 @@ impl DogeOSFactory {
         if evm.config_spec_id() == spec && evm.version().chain_id == self.chain_id {
             evm.set_block(block);
         } else {
-            evm.set_block_and_execution_config(
+            evm.host.set_block_and_execution_config(
                 block,
                 self.execution_config(spec),
                 spec,

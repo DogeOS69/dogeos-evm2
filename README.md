@@ -70,9 +70,10 @@ fn main() -> HandlerResult<()> {
 
 - Implement evm2's database interface for canonical state reads. Wrap a typed database in evm2's Db adapter. Code and fee-oracle storage must be available at the selected state.
 - Resolve each executed transaction with commit, commit_with, discard, or detach. Commit accepts writes into the EVM overlay. Use a state change sink or detached state to persist writes in the downstream database. Accepted oracle writes are visible to later transactions.
+- `DogeOSFactory` returns a `DogeOSEvm` with checked frame value transfers. The guard composes with an owned inspector installed by `set_inspector` or a borrowed inspector passed to `transact_with_inspector`. A recipient balance overflow halts the frame, consumes its execution gas, and leaves the transfer unapplied. The result and trace use the existing `InvalidFEOpcode` stop label.
 - Use the original signed envelope encoding for L1 fees. Feynman takes the ratio scaled by 1e9. Galileo and later take the compressed size capped at the original size. Compression and L1 message authentication are block-executor responsibilities.
 - Construct L1 messages with L1Message and a recovered wrapper holding the authenticated or aliased sender. The adapter executes the supplied message and applies the L1 message exemptions.
-- Run protocol system calls through execute_dogeos_system_call with SystemTx::new and, when needed, with_caller. The downstream executor supplies the deployed system contract, invocation order, and calldata. Populate the EIP-2935 history contract before relying on historical BLOCKHASH.
+- Run protocol calls through `DogeOSEvm::system_call` or `execute_dogeos_system_call` with `SystemTx::new` and, when needed, `with_caller`. Both run the transfer guard and use `set_inspect_system_calls(true)` to opt in to user tracing. The downstream executor supplies the deployed system contract, invocation order, and calldata. Populate the EIP-2935 history contract before relying on historical BLOCKHASH.
 - Use DogeOSFactory::set_block for fork transitions on a retained EVM. A new EVM or a new database is needed to change the starting state independently of the accepted overlay.
 
 See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations. Behavioral equivalence is unverified.

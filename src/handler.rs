@@ -16,8 +16,9 @@ use evm2::{
 };
 
 use crate::{
-    DogeOSEnvelope, DogeOSEvm, DogeOSSpecId, DogeOSTxEnv, DogeOSTypes, L1_MESSAGE_TYPE,
-    L1FeeInputs, L1Message, SYSTEM_ADDRESS,
+    DogeOSEnvelope, DogeOSSpecId, DogeOSTxEnv, DogeOSTypes, L1_MESSAGE_TYPE, L1FeeInputs,
+    L1Message, SYSTEM_ADDRESS,
+    builder::DogeOSHost,
     l1block::{L1BlockInfo, L1FeeError},
 };
 
@@ -289,7 +290,7 @@ fn prepare_l1_message(req: &mut Request<'_, '_, L1Message>) -> HandlerResult<Pre
     })
 }
 
-fn validate_header(host: &DogeOSEvm<'_>) -> HandlerResult<()> {
+fn validate_header(host: &DogeOSHost<'_>) -> HandlerResult<()> {
     if !host.block().ext.prevrandao_present {
         return Err(DogeOSTxError::MissingPrevrandao.into());
     }
@@ -298,7 +299,7 @@ fn validate_header(host: &DogeOSEvm<'_>) -> HandlerResult<()> {
 
 #[allow(clippy::too_many_arguments)]
 fn validate_gas(
-    host: &DogeOSEvm<'_>,
+    host: &DogeOSHost<'_>,
     caller: Address,
     to: TxKind,
     input: &Bytes,
@@ -340,7 +341,7 @@ fn require_funds(balance: U256, fee: U256) -> HandlerResult<()> {
     Ok(())
 }
 
-fn l1_cost(host: &DogeOSEvm<'_>, inputs: &L1FeeInputs) -> HandlerResult<U256> {
+fn l1_cost(host: &DogeOSHost<'_>, inputs: &L1FeeInputs) -> HandlerResult<U256> {
     let encoded = inputs
         .rlp_bytes
         .as_deref()
@@ -357,7 +358,7 @@ fn l1_cost(host: &DogeOSEvm<'_>, inputs: &L1FeeInputs) -> HandlerResult<U256> {
         .map_err(DogeOSTxError::L1Fee)?)
 }
 
-fn warm_transaction(host: &mut DogeOSEvm<'_>, to: TxKind, access_list: Option<&AccessList>) {
+fn warm_transaction(host: &mut DogeOSHost<'_>, to: TxKind, access_list: Option<&AccessList>) {
     host.ext_mut().prewarmed_spec = Some(host.config_spec_id());
     ethereum::warm_base_accounts(host, to);
     if let Some(access_list) = access_list {
@@ -425,7 +426,7 @@ fn execute_l1_message(
 
 #[allow(clippy::too_many_arguments)]
 fn execute(
-    host: &mut DogeOSEvm<'_>,
+    host: &mut DogeOSHost<'_>,
     prepared: &Prepared,
     to: TxKind,
     input: &Bytes,
@@ -468,6 +469,7 @@ fn execute(
             value,
             &tracker,
         );
+        frame.message.ext.pre_halted = true;
         let mut result = host.execute_halted_message(
             &mut frame.message,
             MessageResult::<DogeOSTypes> {
@@ -500,7 +502,7 @@ fn execute(
     })
 }
 
-fn apply_authorizations(host: &mut DogeOSEvm<'_>, tx: &LazyTxEip7702) -> HandlerResult<u64> {
+fn apply_authorizations(host: &mut DogeOSHost<'_>, tx: &LazyTxEip7702) -> HandlerResult<u64> {
     let chain_id = U256::from(host.version().chain_id);
     let mut refunded_accounts = 0;
     for authorization in tx.authorizations() {
@@ -525,7 +527,7 @@ fn apply_authorizations(host: &mut DogeOSEvm<'_>, tx: &LazyTxEip7702) -> Handler
     Ok(refunded_accounts * host.version().gas_params.get(GasId::TxEip7702AuthRefund))
 }
 
-fn credit(host: &mut DogeOSEvm<'_>, address: Address, value: U256) -> HandlerResult<()> {
+fn credit(host: &mut DogeOSHost<'_>, address: Address, value: U256) -> HandlerResult<()> {
     let mut account = host.state_mut().account(&address)?;
     account.warm();
     account.touch();

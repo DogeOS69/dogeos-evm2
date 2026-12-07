@@ -9,7 +9,7 @@ use evm2::{
     precompiles::{Precompile, PrecompileHalt, PrecompileId, PrecompileResult, modexp, secp256r1},
 };
 
-use crate::{DogeOSEvm, DogeOSSpecId, DogeOSTypes};
+use crate::{DogeOSSpecId, DogeOSTypes, builder::DogeOSHost};
 
 pub mod addresses;
 pub mod transfer;
@@ -83,11 +83,11 @@ fn halt(message: &'static str) -> PrecompileResult {
     Err(PrecompileHalt::Other(Cow::Borrowed(message)).into())
 }
 
-fn disabled(_: &mut DogeOSEvm<'_>, _: &Message, _: &mut GasTracker) -> PrecompileResult {
+fn disabled(_: &mut DogeOSHost<'_>, _: &Message, _: &mut GasTracker) -> PrecompileResult {
     halt("NotImplemented: Precompile not implemented")
 }
 
-fn ripemd160(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
+fn ripemd160(evm: &mut DogeOSHost<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
     let input = evm.message_input(msg);
     if input.len() > 32 {
         return halt("Ripemd160InputOverflow: ripemd160 input overflow");
@@ -95,7 +95,7 @@ fn ripemd160(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> Pr
     evm2::precompiles::hash::run_ripemd160(input, gas)
 }
 
-fn pairing(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
+fn pairing(evm: &mut DogeOSHost<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
     let input = evm.message_input(msg);
     if input.len() > 4 * 192 {
         return halt("BN128PairingInputOverflow: input overflow");
@@ -104,7 +104,7 @@ fn pairing(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> Prec
 }
 
 fn modexp_limited(
-    evm: &mut DogeOSEvm<'_>,
+    evm: &mut DogeOSHost<'_>,
     msg: &Message,
     gas: &mut GasTracker,
 ) -> PrecompileResult {
@@ -121,7 +121,7 @@ fn modexp_limited(
     modexp::run_berlin(input, gas)
 }
 
-fn modexp_osaka(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
+fn modexp_osaka(evm: &mut DogeOSHost<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
     let input = evm.message_input(msg);
     // The source checks the Osaka minimum before lengths, then checks lengths before dynamic gas.
     // evm2 normally checks the size cap after charging dynamic gas.
@@ -147,10 +147,10 @@ fn modexp_length(input: &[u8], offset: usize) -> U256 {
     U256::from_be_bytes(length)
 }
 
-fn p256(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
+fn p256(evm: &mut DogeOSHost<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
     secp256r1::run(evm.message_input(msg), gas)
 }
 
-fn p256_osaka(evm: &mut DogeOSEvm<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
+fn p256_osaka(evm: &mut DogeOSHost<'_>, msg: &Message, gas: &mut GasTracker) -> PrecompileResult {
     secp256r1::run_osaka(evm.message_input(msg), gas)
 }

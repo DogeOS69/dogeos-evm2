@@ -15,6 +15,7 @@ extern crate alloc;
 
 mod builder;
 pub mod chain;
+mod evm;
 pub mod gas;
 mod handler;
 mod instructions;
@@ -23,12 +24,15 @@ pub mod precompile;
 mod spec;
 mod system_call;
 pub mod transaction;
+mod value_guard;
 
 pub use alloy_consensus::{TxEip1559, TxEip2930, TxEip7702, TxLegacy, transaction::Recovered};
 pub use alloy_primitives as primitives;
 pub use builder::{
-    DogeOSBlockEnv, DogeOSBlockExt, DogeOSConfigSelector, DogeOSEvm, DogeOSFactory, DogeOSTypes,
+    DogeOSBlockEnv, DogeOSBlockExt, DogeOSConfigSelector, DogeOSFactory, DogeOSMessageExt,
+    DogeOSTypes,
 };
+pub use evm::DogeOSEvm;
 pub use evm2;
 pub use evm2::evm::{SYSTEM_ADDRESS, SYSTEM_CALL_GAS_LIMIT, SystemTx};
 pub use handler::DogeOSTxError;
