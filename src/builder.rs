@@ -3,8 +3,8 @@ use crate::{
     instructions, precompile::dogeos_precompiles, transaction::DogeOSTxEnv,
 };
 use evm2::{
-    Evm, EvmConfig, EvmConfigSelector, EvmTypesHost, ExecutionConfig, Inspector, OpcodeConfig,
-    SpecId, env::BlockEnv, evm::DynDatabase,
+    Evm, EvmConfig, EvmConfigSelector, EvmFeatures, EvmTypesHost, ExecutionConfig, Inspector,
+    OpcodeConfig, SpecId, Version, env::BlockEnv, evm::DynDatabase,
 };
 
 /// evm2 type family for DogeOS execution.
@@ -106,8 +106,47 @@ impl DogeOSFactory {
         block: DogeOSBlockEnv,
         database: impl DynDatabase + 'db,
     ) -> DogeOSEvm<'db> {
+        self.create_with_version(spec, block, database, gas::version(spec, self.chain_id))
+    }
+
+    /// Builds a guarded interpreter with runtime overrides from a native Reth environment.
+    ///
+    /// Start from [`Self::execution_config`] for `spec`, then adjust the runtime version for
+    /// simulations. The supplied version's chain ID, gas parameters, limits and RPC control
+    /// flags are preserved. The fork's opcode table, registry and precompiles always come from
+    /// the DogeOS selector; protocol feature bits must still match that fork.
+    ///
+    /// # Panics
+    ///
+    /// Panics if protocol features differ from `spec` or the version fails
+    /// [`Version::assert_valid`]. Memory limits above `u32::MAX` are clamped by evm2.
+    pub fn create_with_version<'db>(
+        self,
+        spec: DogeOSSpecId,
+        block: DogeOSBlockEnv,
+        database: impl DynDatabase + 'db,
+        version: Version,
+    ) -> DogeOSEvm<'db> {
+        // These are runtime controls, rather than changes to the inherited protocol rules.
+        let rpc_controls = EvmFeatures::TX_CHAIN_ID_CHECK
+            | EvmFeatures::NONCE_CHECK
+            | EvmFeatures::BALANCE_CHECK
+            | EvmFeatures::BALANCE_TOP_UP
+            | EvmFeatures::BLOCK_GAS_LIMIT_CHECK
+            | EvmFeatures::EIP3607
+            | EvmFeatures::PRIORITY_FEE_CHECK
+            | EvmFeatures::CODE_SIZE_CHECK
+            | EvmFeatures::BASE_FEE_CHECK
+            | EvmFeatures::BLOB_BASE_FEE_CHECK
+            | EvmFeatures::FEE_CHARGE
+            | EvmFeatures::LOG_COLLECTION;
+        assert_eq!(
+            version.features & !rpc_controls,
+            gas::version(spec, version.chain_id).features & !rpc_controls,
+            "runtime version must preserve DogeOS fork features"
+        );
         DogeOSEvm::new(Evm::new_with_execution_config(
-            self.execution_config(spec),
+            self.execution_config(spec).with_version(version),
             spec,
             block,
             handler::registry(),

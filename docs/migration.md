@@ -1,6 +1,6 @@
 # Migration coverage
 
-The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a. The interpreter and instruction macro are pinned to [alloy-rs/evm2](https://github.com/alloy-rs/evm2/tree/1f79389deb300aa8b3257ade03c7e773ee865fc3), commit 1f79389deb300aa8b3257ade03c7e773ee865fc3.
+The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a. The interpreter and instruction macro are pinned to [evm2](https://github.com/alloy-rs/evm2/tree/66687c18b34d3bdbb899f5eb7605070615c03475), commit 66687c18b34d3bdbb899f5eb7605070615c03475, the official Reth v2.11.0 release family.
 
 | Source module | Adapter or evm2 entry point | Ported rules |
 | --- | --- | --- |
@@ -21,6 +21,91 @@ The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com
 ## Downstream responsibilities
 
 The crate takes evm2 database and state-sink interfaces. A downstream block executor supplies the correct pre-state, canonical block environment, fork, transaction type, validated signer or aliased L1 sender, and original signed bytes and compression metadata. It runs the system calls at the chain's existing activation points and accepts state changes transaction by transaction. Ethereum blob transactions, sender recovery, L1-origin validation, compression, and system contract deployment are performed outside this adapter. Reth and stateless block verifier wiring belongs in the consuming repositories.
+
+## Reth v2.11.0 compatibility
+
+The adapter targets the dependency family in official Reth v2.11.0 (upstream commit
+`b9abbcc1b982755baa9021e6874e2e58936ca65f`). It pins Alloy consensus/EIPs to 2.5.0
+and primitives to 1.6.1. Reth declares evm2 under the alloy-rs URL and patches it to the
+DaniPopes pre-transfer URL at `66687c18b34d3bdbb899f5eb7605070615c03475`.
+This adapter directly depends on that resolved DaniPopes source for both evm2 and its macros.
+
+A consuming node must retain the following root patch. Dependency crate patches are ignored
+by Cargo; the same commit under two URLs produces distinct Rust types without this patch.
+
+```toml
+[patch."https://github.com/alloy-rs/evm2"]
+evm2 = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
+```
+
+Consumers using Reth inspectors or JIT must carry the corresponding `evm2-inspectors` and
+`evm2-jit` entries from Reth's root patch at the same revision. The Reth integration also
+requires the release's `reth-core` patches at
+`275ce4cf5befeb9f1e8acd935ff2882d2d25fc61`: `reth-codecs`, `reth-codecs-derive`,
+`reth-primitives-traits`, and `reth-zstd-compressors`. Published crates.io 0.8.2 primitives
+still use revm types and cannot substitute for that evm2 revision. This manifest carries
+those patches for standalone verification; the node must carry them at its own root.
+
+The optional `reth` feature implies `std` and adds `TransactionEnvMut` for
+`DogeOSTransaction`. Its dependency pins the [Phase B integration fork](https://github.com/DogeOS69/reth/tree/d0413bccbc0c08829ae42f4d9bc65d8ddddedb51)
+at `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`, with no path override. Reth remains
+outside the default and no-default-feature library build graphs. This verifies the adapter
+and transaction trait surface; it does not establish complete node or block-executor compatibility.
+
+`DogeOSEnvelope`, `DogeOSTransaction`, and `L1Message` implement Alloy `Transaction`.
+Ordinary envelopes delegate fee and authorization access to their consensus/lazy payloads.
+L1 messages retain type `0x7e`, no transaction nonce (reported as zero), no gas price or
+priority fee, zero effective fee, and their existing optional chain ID, call/create kind,
+value, input, and execution access list. They still execute through the dedicated L1 handler.
+
+Gas-limit, nonce, and access-list mutation retain the original signed bytes and compression
+metadata. EIP-7702 mutation also retains cached authorities. Setting a legacy access list
+upgrades the execution payload to EIP-2930 like Reth's simulation setter, using chain ID
+zero when the legacy payload had none. L1 nonce mutation is a no-op. The release's
+`TransactionEnvMut` trait contains only gas-limit and access-list setters; `set_nonce` is
+an inherent adapter method. Recovery/conversion traits for node-specific envelopes remain
+in the consuming protocol-types crate.
+
+The older interpreter retains the frame hooks, untracked overlay reads, journaled account
+handles, and borrowed-inspector path needed by the A2 guard. Its settlement struct additionally
+requires `state_refund`, set to zero because DogeOS's Shanghai baseline never enables EIP-8037.
+It has no mutable gas-parameter accessor: `DogeOSEvm::set_gas_params` replaces the active
+configuration between transactions while preserving the selected DogeOS instruction table,
+features, block, accepted state, registry, precompiles, and composed inspector. This replaces
+the A2 facade's `gas_params_mut` method. Precompile identifiers, membership checks, and
+relocation are exposed without exposing raw-host execution.
+
+`DogeOSFactory::create_with_version(spec, block, database, version)` accepts the resolved
+native Reth environment version for RPC simulation. Start from the selected fork's factory
+execution version. The supplied chain ID is authoritative, even if it differs from the factory's
+default; gas parameters, limits, and runtime control flags are retained. The factory validates
+protocol feature bits against the DogeOS fork, retains its Shanghai base instruction selection,
+registry and precompiles, and always installs the guarded facade. Because `Version` contains no
+spec ID, this validation compares the protocol feature bits while allowing the interpreter's
+validation, balance top-up, fee-charge, and log-collection controls. Native `Version::assert_valid`
+still rejects an invalid refund divisor; native configuration clamps the memory limit to u32.
+
+For RPC execution with `BALANCE_CHECK` disabled, both TsukiV2's combined payment admission
+and the historical L1-fee balance check are relaxed. `BALANCE_TOP_UP` independently controls
+whether the sender receives a simulated max-payment balance, extended by the L1 fee when fees
+are charged. With top-ups disabled, an unfunded value transfer fails natively without minting
+its value. Disabling `FEE_CHARGE` suppresses both execution gas and L1 data fees: no oracle read or L1 fee
+input is required, and monetary reimbursement and beneficiary reward are skipped. Gas usage
+and gas refunds are still calculated for the execution result. These controls follow the pinned
+interpreter's `validate_sender_and_bump_nonce`, `charge_upfront`, and `default_settle_gas`
+semantics, with DogeOS's full-price beneficiary reward and L1 fee retained when charging is on.
+The default validation path and canonical fee and balance rules are unchanged. Regression tests
+cover each relaxed nonce, balance and base-fee flag, nonzero L1 fees, overridden gas pricing,
+chain ID, inspector composition, and overflow at Galileo and TsukiV2.
+
+`DogeOSTxEnv::authorization_list_len` exposes the raw authorization entry count before the
+first frame, including invalid and duplicate entries. Witness consumers use it to reserve 23
+designation bytes per entry; the count is independent of successful recovery and the gas
+refund. L1 messages and system calls reset it to zero. This is runtime metadata only.
+
+The node's local Reth EVM wrapper must delegate transaction, borrowed-inspector, and system-call
+execution to `DogeOSEvm`, and use its overlay/state methods for persistence. Constructing a raw
+`Evm<DogeOSTypes>` bypasses the mandatory guard installation and is not a compatible integration.
 
 ## Frame value transfer guard
 
@@ -54,7 +139,7 @@ In valid canonical chain state, the history account therefore retains ordinary c
 
 ## Pinned evm2 API limits
 
-- EIP-7702 refunds are included in settlement and exposed as `DogeOSTxEnv::authorization_refund`. The evm2 inspector's aggregate refund counter omits the pre-execution refund for custom handlers because its setter is crate-private. This is a trace API limitation. The fixtures compare settled gas and balances and do not inspect the tracer.
+- EIP-7702 refunds are included in settlement and exposed as `DogeOSTxEnv::authorization_refund`. This evm2 revision has no transaction-wide inspector refund-counter API; instruction tracers see frame-local refunds and must account for pre-execution authorization refunds themselves. The fixtures compare settled gas and balances and do not inspect the tracer.
 - evm2 represents memory ranges using u32, while the source's default build imposes no explicit hard cap.
 
 ## Execution spec fixtures

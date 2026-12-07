@@ -78,6 +78,31 @@ fn main() -> HandlerResult<()> {
 
 See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations.
 
+## Reth v2.11.0 integration
+
+The adapter pins evm2 and its macros to the Reth v2.11.0 release revision
+`66687c18b34d3bdbb899f5eb7605070615c03475`, with Alloy consensus/EIPs 2.5.0 and
+primitives 1.6.1. Both evm2 dependencies use `https://github.com/DaniPopes/evm2`,
+the resolved source of Reth's root patch. Consumers must apply that same evm2 patch at their
+workspace root so Reth and this adapter share one interpreter type family; matching commits
+under different Cargo source URLs alone is insufficient. See the [source pins and consumer
+patches](docs/migration.md#reth-v2110-compatibility).
+
+`DogeOSTransaction` and `DogeOSEnvelope` implement Alloy's `Transaction`. The optional `reth`
+feature enables `std` and implements Reth's `TransactionEnvMut` for `DogeOSTransaction`.
+Its Reth dependency is pinned to the [Phase B integration fork](https://github.com/DogeOS69/reth/tree/d0413bccbc0c08829ae42f4d9bc65d8ddddedb51)
+at `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`. Default
+and `--no-default-features --lib` builds do not compile Reth.
+
+The node supplies its own Reth EVM wrapper and block executor around `DogeOSEvm`.
+Construct it with `DogeOSFactory::create_with_version(spec, block, database, version)` to
+apply RPC runtime settings. Start from the factory's DogeOS execution version for that fork;
+protocol feature bits must still match, while chain ID, gas parameters, limits, and RPC controls
+come from the supplied version. The factory always installs DogeOS opcodes, handlers,
+precompiles, and the value-transfer guard.
+Use `set_gas_params` for between-transaction gas updates; the pinned interpreter has no
+`gas_params_mut` API. No raw-host execution path is needed for the Reth wrapper.
+
 ## Execution fixtures
 
 Run the pinned DogeOS v1 fixture suite using Python 3.10+ and the Rust toolchain specified in this repository.
@@ -95,4 +120,4 @@ The suite compares transaction, sequence, and standalone L1 fee results. Of the 
 
 ## Source and license
 
-DogeOS rules were ported from [dogeos-revm tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), a DogeOS adaptation of Scroll's Scroll REVM project. The interpreter is pinned to [alloy-rs/evm2 at 1f79389](https://github.com/alloy-rs/evm2/tree/1f79389deb300aa8b3257ade03c7e773ee865fc3). The source projects declare MIT OR Apache-2.0. This crate is available under the same terms.
+DogeOS rules were ported from [dogeos-revm tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), a DogeOS adaptation of Scroll's Scroll REVM project. The interpreter is pinned to [evm2 at 66687c18](https://github.com/alloy-rs/evm2/tree/66687c18b34d3bdbb899f5eb7605070615c03475), matching Reth v2.11.0. The source projects declare MIT OR Apache-2.0. This crate is available under the same terms.

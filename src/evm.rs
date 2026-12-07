@@ -1,6 +1,6 @@
 //! Guarded execution and downstream integration.
 
-use alloc::{boxed::Box, rc::Rc};
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::{
     cell::{Ref, RefCell, RefMut},
     mem::DropGuard,
@@ -12,6 +12,7 @@ use evm2::{
     AccountInfo, EvmFeatures, ExecutedTx, Inspector, SpecId, TxResult, Version,
     env::TxEnv,
     evm::{CacheDB, DbResult, DynDatabase, State, StateChangeSource, SystemTx},
+    precompiles::{MovePrecompileError, PrecompileId},
     registry::HandlerResult,
     version::GasParams,
 };
@@ -126,6 +127,26 @@ impl<'db> DogeOSEvm<'db> {
         self.inspector.user.borrow_mut().take()
     }
 
+    /// Returns the active precompile addresses and identifiers for downstream tracing.
+    pub fn precompile_ids(&self) -> Vec<(Address, PrecompileId)> {
+        self.host.precompiles().precompile_ids()
+    }
+
+    /// Returns whether an address belongs to the active precompile provider.
+    pub fn has_precompile(&self, address: &Address) -> bool {
+        self.host.precompiles().contains(address)
+    }
+
+    /// Moves precompiles for an RPC simulation while keeping the frame guard installed.
+    pub fn move_precompiles(
+        &mut self,
+        moves: impl IntoIterator<Item = (Address, Address)>,
+    ) -> Result<(), MovePrecompileError> {
+        self.host
+            .precompiles_mut()
+            .move_precompiles(&moves.into_iter().collect::<Vec<_>>())
+    }
+
     /// Returns the active block environment.
     pub const fn block(&self) -> &DogeOSBlockEnv {
         self.host.block()
@@ -156,9 +177,18 @@ impl<'db> DogeOSEvm<'db> {
         self.host.feature(feature)
     }
 
-    /// Allows callers to configure gas parameters between transactions.
-    pub fn gas_params_mut(&mut self) -> &mut GasParams {
-        self.host.gas_params_mut()
+    /// Replaces gas parameters between transactions, preserving the fork, guards and state.
+    ///
+    /// The Reth v2.11.0 interpreter exposes configuration replacement instead of mutable gas
+    /// parameters. Start with `self.version().gas_params`, change it, then install it here.
+    pub fn set_gas_params(&mut self, gas_params: GasParams) {
+        use evm2::interpreter::Host;
+
+        let mut version = *self.host.version();
+        version.gas_params = gas_params;
+        let config = self.host.execution_config().clone().with_version(version);
+        self.host
+            .set_block_and_execution_config_within_spec(*self.host.block(), config);
     }
 
     /// Returns the chain context, including the most recent fee-oracle snapshot.
