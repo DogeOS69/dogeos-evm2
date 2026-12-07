@@ -21,3 +21,16 @@ jobs:
       - run: cargo check --locked --lib --no-default-features
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo doc --locked --no-deps --all-features
+      - uses: actions/checkout@v4
+        with:
+          repository: DogeOS69/dogeos-execution-specs
+          ref: f368c0abf9953f53ac44a29da8406de40271a8fa
+          path: target/execution-specs
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts
+      - run: cargo build --locked --example execution-specs
+      - name: Check DogeOS execution fixtures
+        run: |
+          python3 scripts/check-execution-specs.py \
+            --specs target/execution-specs \
+            --adapter target/debug/examples/execution-specs

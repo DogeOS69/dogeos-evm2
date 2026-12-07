@@ -40,7 +40,30 @@ In valid canonical chain state, the history account therefore retains ordinary c
 
 ## Pinned evm2 API limits
 
-- EIP-7702 refunds are included in settlement and exposed as DogeOSTxEnv::authorization_refund. evm2's inspector aggregate refund accessor cannot include this pre-execution amount for custom handlers because the setter is crate-private. Exposing that setter or making it part of the initial-frame API would let custom handlers use the native inspector counter.
+- EIP-7702 refunds are included in settlement and exposed as `DogeOSTxEnv::authorization_refund`. The evm2 inspector's aggregate refund counter omits the pre-execution refund for custom handlers because its setter is crate-private. This is a trace API limitation. The fixtures compare settled gas and balances and do not inspect the tracer.
 - evm2 represents memory ranges using u32, while the source's default build imposes no explicit hard cap.
 
-Compilation is the verification scope for this migration. No historical replay, differential run, EEST run, or behavior-equivalence measurement was performed.
+## Execution spec fixtures
+
+The [pinned DogeOS execution specs](https://github.com/DogeOS69/dogeos-execution-specs/tree/f368c0abf9953f53ac44a29da8406de40271a8fa) provide 252 transaction, four sequence, and 22 standalone L1 fee fixtures across the nine DogeOS forks. The `execution-specs` example uses `DogeOSFactory` and the guarded transaction path. The v1 protocol permits a null `chain_id` for typed EIP-2930, EIP-1559, and EIP-7702 transactions. Their consensus envelope types require a chain ID, so the example exits with an adapter error for that input. The pinned suite provides a chain ID for every typed transaction.
+
+The exact result is **269 matches, nine known differences, zero unexpected differences**. Each of the following cases occurs at Galileo, Tsuki, and TsukiV2. All other fields match, including gas in the nine overflow cases.
+
+| Case | Fields that differ from the reference |
+| --- | --- |
+| Top-level CALL to a recipient whose balance would overflow | Halt reason changes from `overflow_payment` to `invalid_fe_opcode`. The sender keeps the attempted value, leaving a balance of 70,000 instead of 69,993. |
+| Child CALL to a recipient whose balance would overflow | The calling contract keeps the attempted value, leaving a balance of 20 instead of 13. |
+| Top-level CREATE whose destination balance would overflow | Halt reason changes from `overflow_payment` to `invalid_fe_opcode`. |
+
+The EIP-7702 settlement cases match the full 12,500 gas refund, the capped 9,200 gas refund, and the calldata floor case with 61,000 gas used and zero effective refund. The fixtures cover transaction execution and fee accounting. Full block processing, historical replay, and trace output require separate verification.
+
+Use the [README commands](../README.md#execution-fixtures) to run the CI check locally. The [checker](../scripts/check-execution-specs.py) verifies the pinned manifest and applies the expected field changes only after checking their original values. A change on any other field, or the disappearance of an expected change, fails the check.
+
+To see the strict comparison against the original fixtures, run the upstream runner from the pinned checkout:
+
+```sh
+cd target/execution-specs
+python3 -B -m spec.runner check --adapter "$(pwd)/../debug/examples/execution-specs"
+```
+
+The strict command exits with nine failures for the overflow cases above.

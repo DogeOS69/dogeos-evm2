@@ -1312,6 +1312,7 @@ dependencies = [
  "evm2",
  "evm2-macros",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

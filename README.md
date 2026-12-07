@@ -76,7 +76,22 @@ fn main() -> HandlerResult<()> {
 - Run protocol calls through `DogeOSEvm::system_call` or `execute_dogeos_system_call` with `SystemTx::new` and, when needed, `with_caller`. Both run the transfer guard and use `set_inspect_system_calls(true)` to opt in to user tracing. The downstream executor supplies the deployed system contract, invocation order, and calldata. Populate the EIP-2935 history contract before relying on historical BLOCKHASH.
 - Use DogeOSFactory::set_block for fork transitions on a retained EVM. A new EVM or a new database is needed to change the starting state independently of the accepted overlay.
 
-See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations. Behavioral equivalence is unverified.
+See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations.
+
+## Execution fixtures
+
+Run the pinned DogeOS v1 fixture suite using Python 3.10+ and the Rust toolchain specified in this repository.
+
+```sh
+git clone https://github.com/DogeOS69/dogeos-execution-specs.git target/execution-specs
+git -C target/execution-specs checkout --detach f368c0abf9953f53ac44a29da8406de40271a8fa
+cargo build --locked --example execution-specs
+python3 scripts/check-execution-specs.py \
+  --specs target/execution-specs \
+  --adapter target/debug/examples/execution-specs
+```
+
+The suite compares transaction, sequence, and standalone L1 fee results. Of the 278 fixtures, 269 match the golden results exactly and nine have known differences in balance overflow handling. The checker verifies every field and requires all 12 of those differences to match their recorded values. See [fixture coverage and differences](docs/migration.md#execution-spec-fixtures).
 
 ## Source and license
 

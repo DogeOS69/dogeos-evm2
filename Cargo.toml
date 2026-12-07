@@ -15,6 +15,10 @@ evm2 = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257a
 evm2-macros = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257ade03c7e773ee865fc3" }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 [features]
 default = ["std"]
 std = ["alloy-consensus/std", "alloy-eips/std", "alloy-primitives/std", "evm2/std", "serde?/std"]
