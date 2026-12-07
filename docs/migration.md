@@ -28,6 +28,20 @@ The `DogeOSEvm` facade installs the DogeOS preflight hook for top-level calls an
 
 Recipient overflow returns an exceptional halt with all frame execution gas spent, zero frame refund, empty output and no created address. A parent CALL or CREATE receives a zero result. The check runs before either balance changes, avoiding the legacy CALL path's unjournaled sender debit on overflow. Native DOGE transfers through the 0xfd precompile retain their own overflow check and revert behavior.
 
+### Geth comparison
+
+At Geth master commit `91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1`, `CanTransfer` checks only the sender's available balance. `Transfer` calls `SubBalance` before `AddBalance`. The recipient addition uses `uint256.Int.Add`, which wraps modulo 2^256, and `SetBalance` journals the previous balance. Both balance changes are journaled and roll back if an enclosing frame fails and reverts its snapshot. [Transfer](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/evm.go#L136), [balance update](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/state/state_object.go#L485).
+
+CALL and CREATE invoke `Transfer` on their value-transfer paths and continue execution in the absence of other errors. Recipient overflow causes neither an exceptional halt nor the resulting loss of all remaining frame gas. [CALL](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/vm/evm.go#L294), [CREATE](https://github.com/ethereum/go-ethereum/blob/91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1/core/vm/evm.go#L624).
+
+| Implementation | CALL sender balance | CALL recipient balance | CALL outcome on recipient overflow |
+| --- | --- | --- | --- |
+| Pinned revm | Debited | Unchanged | Exceptional halt |
+| dogeos-evm2 | Unchanged | Unchanged | Exceptional halt |
+| Geth | Debited | Wraps modulo 2^256 | Continues absent other errors |
+
+The table covers CALL only. The legacy revm CREATE path had no sender-debit defect on overflow. These cases use synthetic balances near the U256 limit, beyond the supply reachable in canonical state. The Geth comparison is based on source inspection only. Geth was not run against the fixtures. Pinned revm remains the baseline for the 278-fixture suite.
+
 The pinned evm2 reports these halts as `InstrStop::InvalidFEOpcode` in results and traces. It classifies the stop as an exceptional halt with `is_out_of_gas()` false. Transaction-level settlement still uses the DogeOS handler.
 
 Trusted user hooks receive messages before the guard. Their modifications to the message feed the guard, and an override keeps evm2's behavior of skipping native frame execution. User callbacks can access the raw host as trusted instrumentation. A callback that starts execution on that host still gets guarded value transfers, with callbacks to the same user inspector suppressed until the original callback returns. The guard alone requests no instruction step hooks. System-call tracing stays opt-in.
