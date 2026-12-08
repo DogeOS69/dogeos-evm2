@@ -47,13 +47,14 @@ still use revm types and cannot substitute for that evm2 revision. This manifest
 those patches for standalone verification; the node must carry them at its own root.
 
 The optional `reth` feature implies `std` and adds `TransactionEnvMut` for
-`DogeOSTransaction`. Its dependency pins the [Phase B upstream patch queue](https://github.com/DogeOS69/reth/tree/c493a31fcfd415fdf72edcb7b09482d592aeae69)
-at `c493a31fcfd415fdf72edcb7b09482d592aeae69`, with no path override. PR #26 now carries a
-ported patch queue directly on upstream v2.11.0 commit
-`b9abbcc1b982755baa9021e6874e2e58936ca65f`, targeting `reth-v2.11.0-base`
-without A1 ancestry. Reth remains
-outside the default and no-default-feature library build graphs. This verifies the adapter
-and transaction trait surface; it does not establish complete node or block-executor compatibility.
+`DogeOSTransaction`. The dependency pins
+`a5c9d8806d2aba65b95154dcc3d512ec92bf1fe5` from the canonical DogeOS
+`reth-v2.11.0` branch following the merge of PR #26. The queue is based
+directly on pristine upstream v2.11.0
+(`b9abbcc1b982755baa9021e6874e2e58936ca65f`). Consumers enabling the Reth
+feature must use the same immutable revision to share Reth trait and type
+identities. Reth remains outside the default and no-default-feature library
+build graphs.
 
 `DogeOSEnvelope`, `DogeOSTransaction`, and `L1Message` implement Alloy `Transaction`.
 Ordinary envelopes delegate fee and authorization access to their consensus/lazy payloads.
