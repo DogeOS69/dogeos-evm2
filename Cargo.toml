@@ -14,7 +14,7 @@ alloy-primitives = { version = "=1.6.1", default-features = false }
 # Match the resolved source of Reth v2.11.0's alloy-rs/evm2 patch, including its macros.
 evm2 = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475", default-features = false }
 evm2-macros = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
-reth-evm = { git = "https://github.com/DogeOS69/reth.git", rev = "d0413bccbc0c08829ae42f4d9bc65d8ddddedb51", default-features = false, optional = true }
+reth-evm = { git = "https://github.com/DogeOS69/reth.git", rev = "c493a31fcfd415fdf72edcb7b09482d592aeae69", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]

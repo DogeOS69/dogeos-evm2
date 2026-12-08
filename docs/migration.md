@@ -47,8 +47,11 @@ still use revm types and cannot substitute for that evm2 revision. This manifest
 those patches for standalone verification; the node must carry them at its own root.
 
 The optional `reth` feature implies `std` and adds `TransactionEnvMut` for
-`DogeOSTransaction`. Its dependency pins the [Phase B integration fork](https://github.com/DogeOS69/reth/tree/d0413bccbc0c08829ae42f4d9bc65d8ddddedb51)
-at `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`, with no path override. Reth remains
+`DogeOSTransaction`. Its dependency pins the [Phase B upstream patch queue](https://github.com/DogeOS69/reth/tree/c493a31fcfd415fdf72edcb7b09482d592aeae69)
+at `c493a31fcfd415fdf72edcb7b09482d592aeae69`, with no path override. PR #26 now carries a
+ported patch queue directly on upstream v2.11.0 commit
+`b9abbcc1b982755baa9021e6874e2e58936ca65f`, targeting `reth-v2.11.0-base`
+without A1 ancestry. Reth remains
 outside the default and no-default-feature library build graphs. This verifies the adapter
 and transaction trait surface; it does not establish complete node or block-executor compatibility.
 
@@ -143,6 +146,11 @@ In valid canonical chain state, the history account therefore retains ordinary c
 - evm2 represents memory ranges using u32, while the source's default build imposes no explicit hard cap.
 
 ## Execution spec fixtures
+
+This identity-only pin update does not rerun the recorded adapter tests or fixture suite.
+Those results were recorded with Reth pin `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`. The new
+Reth pin has identical code, configuration and test blobs to former head
+`37ceb59e2716219d0ae1246285f7c850c3f9fc05`; only its audit document differs.
 
 The [pinned DogeOS execution specs](https://github.com/DogeOS69/dogeos-execution-specs/tree/f368c0abf9953f53ac44a29da8406de40271a8fa) provide 252 transaction, four sequence, and 22 standalone L1 fee fixtures across the nine DogeOS forks. The `execution-specs` example uses `DogeOSFactory` and the guarded transaction path. The v1 protocol permits a null `chain_id` for typed EIP-2930, EIP-1559, and EIP-7702 transactions. Their consensus envelope types require a chain ID, so the example exits with an adapter error for that input. The pinned suite provides a chain ID for every typed transaction.
 

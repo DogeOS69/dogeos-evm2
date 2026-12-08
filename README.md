@@ -90,9 +90,10 @@ patches](docs/migration.md#reth-v2110-compatibility).
 
 `DogeOSTransaction` and `DogeOSEnvelope` implement Alloy's `Transaction`. The optional `reth`
 feature enables `std` and implements Reth's `TransactionEnvMut` for `DogeOSTransaction`.
-Its Reth dependency is pinned to the [Phase B integration fork](https://github.com/DogeOS69/reth/tree/d0413bccbc0c08829ae42f4d9bc65d8ddddedb51)
-at `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`. Default
-and `--no-default-features --lib` builds do not compile Reth.
+Its Reth dependency is pinned to the [Phase B upstream patch queue](https://github.com/DogeOS69/reth/tree/c493a31fcfd415fdf72edcb7b09482d592aeae69)
+at `c493a31fcfd415fdf72edcb7b09482d592aeae69`, ported directly onto upstream v2.11.0
+(`b9abbcc1b982755baa9021e6874e2e58936ca65f`) via PR #26 targeting
+`reth-v2.11.0-base`, without A1 ancestry. Default and `--no-default-features --lib` builds do not compile Reth.
 
 The node supplies its own Reth EVM wrapper and block executor around `DogeOSEvm`.
 Construct it with `DogeOSFactory::create_with_version(spec, block, database, version)` to
@@ -102,6 +103,11 @@ come from the supplied version. The factory always installs DogeOS opcodes, hand
 precompiles, and the value-transfer guard.
 Use `set_gas_params` for between-transaction gas updates; the pinned interpreter has no
 `gas_params_mut` API. No raw-host execution path is needed for the Reth wrapper.
+
+The pin update changes Reth source identity only: its code, configuration and test blobs
+match former head `37ceb59e2716219d0ae1246285f7c850c3f9fc05`, apart from the audit
+document. Recorded adapter tests and fixture results below remain evidence from the prior
+Reth pin `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51`; they were not rerun for this update.
 
 ## Execution fixtures
 
