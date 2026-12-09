@@ -8,11 +8,13 @@ description = "DogeOS execution rules on the evm2 interpreter"
 repository = "https://github.com/DogeOS69/dogeos-evm2"
 
 [dependencies]
-alloy-consensus = { version = "2.0.4", default-features = false }
-alloy-eips = { version = "2.0.4", default-features = false }
-alloy-primitives = { version = "1.5.7", default-features = false }
-evm2 = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257ade03c7e773ee865fc3", default-features = false }
-evm2-macros = { git = "https://github.com/alloy-rs/evm2", rev = "1f79389deb300aa8b3257ade03c7e773ee865fc3" }
+alloy-consensus = { version = "=2.5.0", default-features = false }
+alloy-eips = { version = "=2.5.0", default-features = false }
+alloy-primitives = { version = "=1.6.1", default-features = false }
+# Match the resolved source of Reth v2.11.0's alloy-rs/evm2 patch, including its macros.
+evm2 = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475", default-features = false }
+evm2-macros = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
+reth-evm = { git = "https://github.com/DogeOS69/reth.git", tag = "tsuki-v0.14.4-reth-v2.11.0", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
@@ -23,3 +25,15 @@ serde_json = "1"
 default = ["std"]
 std = ["alloy-consensus/std", "alloy-eips/std", "alloy-primitives/std", "evm2/std", "serde?/std"]
 serde = ["dep:serde"]
+reth = ["std", "dep:reth-evm", "reth-evm/std"]
+
+# Root patches are not inherited by consumers. The node must carry the same patch.
+[patch."https://github.com/alloy-rs/evm2"]
+evm2 = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
+
+# Reth v2.11.0's evm2 primitives; crates.io 0.8.2 still describes revm types.
+[patch.crates-io]
+reth-codecs = { git = "https://github.com/paradigmxyz/reth-core", rev = "275ce4cf5befeb9f1e8acd935ff2882d2d25fc61" }
+reth-codecs-derive = { git = "https://github.com/paradigmxyz/reth-core", rev = "275ce4cf5befeb9f1e8acd935ff2882d2d25fc61" }
+reth-primitives-traits = { git = "https://github.com/paradigmxyz/reth-core", rev = "275ce4cf5befeb9f1e8acd935ff2882d2d25fc61" }
+reth-zstd-compressors = { git = "https://github.com/paradigmxyz/reth-core", rev = "275ce4cf5befeb9f1e8acd935ff2882d2d25fc61" }

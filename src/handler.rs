@@ -115,6 +115,7 @@ struct Prepared {
     floor: u64,
     gas_price: u128,
     l1_fee: U256,
+    authorization_list_len: usize,
 }
 
 fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResult<Prepared> {
@@ -123,7 +124,8 @@ fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResul
     let caller = req.tx.signer();
     let spec = host.config_spec_id();
     let version = *host.version();
-    let pays_l1_fee = caller != SYSTEM_ADDRESS;
+    // RPC fee suppression covers both native execution gas and the DogeOS L1 data fee.
+    let pays_l1_fee = version.feature(EvmFeatures::FEE_CHARGE) && caller != SYSTEM_ADDRESS;
 
     validate_header(host)?;
     ethereum::validate_chain_id(&version, tx.chain_id(), tx.ty() == 0)?;
@@ -174,10 +176,12 @@ fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResul
             account.balance()
         };
         l1_fee = l1_cost(host, &req.envelope.l1_fee)?;
-        let required = max_spending(tx.gas_limit(), max_price, tx.value())?
-            .checked_add(l1_fee)
-            .ok_or(DogeOSTxError::OverflowPayment)?;
-        require_funds(balance, required)?;
+        if version.feature(EvmFeatures::BALANCE_CHECK) {
+            let required = max_spending(tx.gas_limit(), max_price, tx.value())?
+                .checked_add(l1_fee)
+                .ok_or(DogeOSTxError::OverflowPayment)?;
+            require_funds(balance, required)?;
+        }
     }
 
     let nonce = {
@@ -193,20 +197,25 @@ fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResul
             });
         }
 
-        if version.feature(EvmFeatures::FEE_CHARGE) {
-            if version.feature(EvmFeatures::BALANCE_CHECK) {
-                require_funds(
-                    account.balance(),
-                    max_spending(tx.gas_limit(), max_price, tx.value())?,
-                )?;
-            }
+        // Match native evm2: validation and an explicitly enabled balance top-up are independent
+        // of fee charging. In particular eth_call disables both fees and top-ups.
+        if version.feature(EvmFeatures::BALANCE_CHECK) {
+            require_funds(
+                account.balance(),
+                max_spending(tx.gas_limit(), max_price, tx.value())?,
+            )?;
+        } else if version.feature(EvmFeatures::BALANCE_TOP_UP) {
+            let balance =
+                account
+                    .balance()
+                    .max(max_spending(tx.gas_limit(), max_price, tx.value())?);
+            account.set_balance(balance);
+        }
 
+        if version.feature(EvmFeatures::FEE_CHARGE) {
             // The source computes gas in u128 before adding the value to the spending limit.
             let upfront_gas = max_spending(tx.gas_limit(), gas_price, tx.value())? - tx.value();
-            let mut balance = account.balance().saturating_sub(upfront_gas);
-            if !version.feature(EvmFeatures::BALANCE_CHECK) {
-                balance = balance.max(tx.value());
-            }
+            let balance = account.balance().saturating_sub(upfront_gas);
             account.set_balance(balance);
         } else {
             account.touch();
@@ -223,8 +232,18 @@ fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResul
             l1_fee = l1_cost(host, &req.envelope.l1_fee)?;
         }
         let mut account = host.state_mut().account(&caller)?;
-        require_funds(account.balance(), l1_fee)?;
-        let balance = account.balance() - l1_fee;
+        if version.feature(EvmFeatures::BALANCE_CHECK) {
+            require_funds(account.balance(), l1_fee)?;
+        } else if version.feature(EvmFeatures::BALANCE_TOP_UP) {
+            // Extend the native max-payment top-up by the additional L1 fee, leaving the same
+            // value and max-vs-effective gas-price reserve after both charges.
+            let reserve = max_spending(tx.gas_limit(), max_price - gas_price, tx.value())?
+                .checked_add(l1_fee)
+                .ok_or(DogeOSTxError::OverflowPayment)?;
+            let balance = account.balance().max(reserve);
+            account.set_balance(balance);
+        }
+        let balance = account.balance().saturating_sub(l1_fee);
         account.set_balance(balance);
     }
 
@@ -236,6 +255,7 @@ fn prepare_regular<T: Transaction>(req: &mut Request<'_, '_, T>) -> HandlerResul
         floor,
         gas_price,
         l1_fee,
+        authorization_list_len: authorizations.map_or(0, <[_]>::len),
     })
 }
 
@@ -287,6 +307,7 @@ fn prepare_l1_message(req: &mut Request<'_, '_, L1Message>) -> HandlerResult<Pre
         floor: 0,
         gas_price: 0,
         l1_fee: U256::ZERO,
+        authorization_list_len: 0,
     })
 }
 
@@ -391,6 +412,9 @@ fn execute_regular<T: Transaction>(
     // Authorizations precede the call checkpoint and contribute a refund even when the call fails.
     gas.result.gas.record_refund(authorization_refund as i64);
     let result = ethereum::finalize_gas(host, gas)?;
+    if !host.feature(EvmFeatures::FEE_CHARGE) {
+        return Ok(result);
+    }
     let used = result.tx_gas_used();
     let refund = U256::from(
         prepared
@@ -443,6 +467,7 @@ fn execute(
         chain_id: U256::from(host.version().chain_id),
         ext: DogeOSTxEnv {
             l1_fee_inputs,
+            authorization_list_len: prepared.authorization_list_len,
             authorization_refund,
         },
         ..TxEnvExt::default()
@@ -498,6 +523,8 @@ fn execute(
         gas_limit,
         floor_gas: prepared.floor,
         initial_state_gas: 0,
+        // DogeOS inherits Shanghai and never enables EIP-8037 state gas.
+        state_refund: 0,
         result,
     })
 }

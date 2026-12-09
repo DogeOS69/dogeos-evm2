@@ -1,8 +1,10 @@
 //! Recovered transactions and the rollup fee inputs supplied by the block executor.
 
-use alloy_consensus::{TxEip1559, TxEip2930, TxEip7702, TxLegacy, transaction::Recovered};
-use alloy_eips::{eip2718::Typed2718, eip2930::AccessList};
-use alloy_primitives::{Bytes, TxKind, U256};
+use alloy_consensus::{
+    Transaction, TxEip1559, TxEip2930, TxEip7702, TxLegacy, transaction::Recovered,
+};
+use alloy_eips::{eip2718::Typed2718, eip2930::AccessList, eip7702::SignedAuthorization};
+use alloy_primitives::{B256, Bytes, TxKind, U256};
 use evm2::ethereum::LazyTxEip7702;
 
 /// EIP-2718 transaction type of a DogeOS L1 message.
@@ -23,6 +25,9 @@ pub struct L1FeeInputs {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DogeOSTxEnv {
     pub l1_fee_inputs: L1FeeInputs,
+    /// Raw EIP-7702 authorization entries, including invalid and duplicate entries.
+    /// Witness accounting reserves designation bytes for every entry, regardless of refund.
+    pub authorization_list_len: usize,
     /// EIP-7702 refund accrued before the first frame and before the refund cap.
     pub authorization_refund: u64,
 }
@@ -39,6 +44,83 @@ pub struct L1Message {
     pub access_list: AccessList,
 }
 
+impl Typed2718 for L1Message {
+    fn ty(&self) -> u8 {
+        L1_MESSAGE_TYPE
+    }
+}
+
+impl Transaction for L1Message {
+    fn chain_id(&self) -> Option<u64> {
+        self.chain_id
+    }
+
+    // L1 messages use the sender's state nonce at execution, with no nonce admission check.
+    fn nonce(&self) -> u64 {
+        0
+    }
+
+    fn gas_limit(&self) -> u64 {
+        self.gas_limit
+    }
+
+    fn gas_price(&self) -> Option<u128> {
+        None
+    }
+
+    fn max_fee_per_gas(&self) -> u128 {
+        0
+    }
+
+    fn max_priority_fee_per_gas(&self) -> Option<u128> {
+        None
+    }
+
+    fn max_fee_per_blob_gas(&self) -> Option<u128> {
+        None
+    }
+
+    fn priority_fee_or_price(&self) -> u128 {
+        0
+    }
+
+    fn effective_gas_price(&self, _base_fee: Option<u64>) -> u128 {
+        0
+    }
+
+    fn is_dynamic_fee(&self) -> bool {
+        false
+    }
+
+    fn kind(&self) -> TxKind {
+        self.to
+    }
+
+    fn is_create(&self) -> bool {
+        self.to.is_create()
+    }
+
+    fn value(&self) -> U256 {
+        self.value
+    }
+
+    fn input(&self) -> &Bytes {
+        &self.input
+    }
+
+    fn access_list(&self) -> Option<&AccessList> {
+        Some(&self.access_list)
+    }
+
+    fn blob_versioned_hashes(&self) -> Option<&[B256]> {
+        None
+    }
+
+    fn authorization_list(&self) -> Option<&[SignedAuthorization]> {
+        None
+    }
+}
+
 /// Supported execution payloads. Recovery and envelope decoding belong to the caller.
 #[derive(Clone, Debug)]
 pub enum DogeOSEnvelope {
@@ -47,6 +129,18 @@ pub enum DogeOSEnvelope {
     Eip1559(TxEip1559),
     Eip7702(LazyTxEip7702),
     L1Message(L1Message),
+}
+
+impl DogeOSEnvelope {
+    fn transaction(&self) -> &dyn Transaction {
+        match self {
+            Self::Legacy(tx) => tx,
+            Self::Eip2930(tx) => tx,
+            Self::Eip1559(tx) => tx,
+            Self::Eip7702(tx) => tx,
+            Self::L1Message(tx) => tx,
+        }
+    }
 }
 
 impl Typed2718 for DogeOSEnvelope {
@@ -105,6 +199,10 @@ pub struct DogeOSTransaction {
 }
 
 impl DogeOSTransaction {
+    fn transaction(&self) -> &dyn Transaction {
+        &self.envelope
+    }
+
     /// Attaches fee inputs to a transaction whose sender has already been recovered.
     pub fn from_recovered<T: Into<DogeOSEnvelope>>(
         tx: Recovered<T>,
@@ -115,10 +213,137 @@ impl DogeOSTransaction {
             l1_fee,
         })
     }
+
+    /// Changes only the execution gas limit, retaining the original L1 fee inputs.
+    pub fn set_gas_limit(&mut self, gas_limit: u64) {
+        match &mut self.envelope {
+            DogeOSEnvelope::Legacy(tx) => tx.gas_limit = gas_limit,
+            DogeOSEnvelope::Eip2930(tx) => tx.gas_limit = gas_limit,
+            DogeOSEnvelope::Eip1559(tx) => tx.gas_limit = gas_limit,
+            DogeOSEnvelope::Eip7702(tx) => tx.gas_limit = gas_limit,
+            DogeOSEnvelope::L1Message(tx) => tx.gas_limit = gas_limit,
+        }
+    }
+
+    /// Changes the ordinary transaction nonce. L1 messages have no nonce field and ignore it.
+    pub fn set_nonce(&mut self, nonce: u64) {
+        match &mut self.envelope {
+            DogeOSEnvelope::Legacy(tx) => tx.nonce = nonce,
+            DogeOSEnvelope::Eip2930(tx) => tx.nonce = nonce,
+            DogeOSEnvelope::Eip1559(tx) => tx.nonce = nonce,
+            DogeOSEnvelope::Eip7702(tx) => tx.nonce = nonce,
+            DogeOSEnvelope::L1Message(_) => {}
+        }
+    }
+
+    /// Changes the execution access list, preserving L1 fee inputs and cached authorities.
+    /// Legacy payloads become EIP-2930, following Reth's simulation transaction behavior.
+    pub fn set_access_list(&mut self, access_list: AccessList) {
+        match &mut self.envelope {
+            DogeOSEnvelope::Legacy(tx) => {
+                let TxLegacy {
+                    chain_id,
+                    nonce,
+                    gas_price,
+                    gas_limit,
+                    to,
+                    value,
+                    input,
+                } = core::mem::take(tx);
+                self.envelope = DogeOSEnvelope::Eip2930(TxEip2930 {
+                    chain_id: chain_id.unwrap_or_default(),
+                    nonce,
+                    gas_price,
+                    gas_limit,
+                    to,
+                    value,
+                    access_list,
+                    input,
+                });
+            }
+            DogeOSEnvelope::Eip2930(tx) => tx.access_list = access_list,
+            DogeOSEnvelope::Eip1559(tx) => tx.access_list = access_list,
+            DogeOSEnvelope::Eip7702(tx) => tx.access_list = access_list,
+            DogeOSEnvelope::L1Message(tx) => tx.access_list = access_list,
+        }
+    }
 }
 
 impl Typed2718 for DogeOSTransaction {
     fn ty(&self) -> u8 {
         self.envelope.ty()
+    }
+}
+
+// Keep both views identical, including fee and authorization semantics of the lazy 7702 payload.
+macro_rules! impl_transaction {
+    ($ty:ty) => {
+        impl Transaction for $ty {
+            fn chain_id(&self) -> Option<u64> {
+                self.transaction().chain_id()
+            }
+            fn nonce(&self) -> u64 {
+                self.transaction().nonce()
+            }
+            fn gas_limit(&self) -> u64 {
+                self.transaction().gas_limit()
+            }
+            fn gas_price(&self) -> Option<u128> {
+                self.transaction().gas_price()
+            }
+            fn max_fee_per_gas(&self) -> u128 {
+                self.transaction().max_fee_per_gas()
+            }
+            fn max_priority_fee_per_gas(&self) -> Option<u128> {
+                self.transaction().max_priority_fee_per_gas()
+            }
+            fn max_fee_per_blob_gas(&self) -> Option<u128> {
+                self.transaction().max_fee_per_blob_gas()
+            }
+            fn priority_fee_or_price(&self) -> u128 {
+                self.transaction().priority_fee_or_price()
+            }
+            fn effective_gas_price(&self, base_fee: Option<u64>) -> u128 {
+                self.transaction().effective_gas_price(base_fee)
+            }
+            fn is_dynamic_fee(&self) -> bool {
+                self.transaction().is_dynamic_fee()
+            }
+            fn kind(&self) -> TxKind {
+                self.transaction().kind()
+            }
+            fn is_create(&self) -> bool {
+                self.transaction().is_create()
+            }
+            fn value(&self) -> U256 {
+                self.transaction().value()
+            }
+            fn input(&self) -> &Bytes {
+                self.transaction().input()
+            }
+            fn access_list(&self) -> Option<&AccessList> {
+                self.transaction().access_list()
+            }
+            fn blob_versioned_hashes(&self) -> Option<&[B256]> {
+                self.transaction().blob_versioned_hashes()
+            }
+            fn authorization_list(&self) -> Option<&[SignedAuthorization]> {
+                self.transaction().authorization_list()
+            }
+        }
+    };
+}
+
+impl_transaction!(DogeOSEnvelope);
+impl_transaction!(DogeOSTransaction);
+
+#[cfg(feature = "reth")]
+impl reth_evm::execute::TransactionEnvMut for DogeOSTransaction {
+    fn set_gas_limit(&mut self, gas_limit: u64) {
+        DogeOSTransaction::set_gas_limit(self, gas_limit);
+    }
+
+    fn set_access_list(&mut self, access_list: AccessList) {
+        DogeOSTransaction::set_access_list(self, access_list);
     }
 }
