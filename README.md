@@ -90,10 +90,12 @@ patches](docs/migration.md#reth-v2110-compatibility).
 
 `DogeOSTransaction` and `DogeOSEnvelope` implement Alloy's `Transaction`. The optional `reth`
 feature enables `std` and implements Reth's `TransactionEnvMut` for `DogeOSTransaction`.
-Its Reth dependency pins the [merged DogeOS `reth-v2.11.0` revision](https://github.com/DogeOS69/reth/tree/a5c9d8806d2aba65b95154dcc3d512ec92bf1fe5)
-from PR #26. The patch queue is based directly on upstream v2.11.0
-(`b9abbcc1b982755baa9021e6874e2e58936ca65f`). The default and
-`--no-default-features --lib` builds exclude Reth.
+Its Reth dependency selects `tag = "tsuki-v0.14.4-reth-v2.11.0"`, locked to
+`0d49e1a7227e1ec938ed67cbfbe3656061693c54`. That release adds the branch
+reference documentation to merged PR #26 at
+`a5c9d8806d2aba65b95154dcc3d512ec92bf1fe5`. The patch queue is based directly
+on upstream v2.11.0 (`b9abbcc1b982755baa9021e6874e2e58936ca65f`).
+The default and `--no-default-features --lib` builds exclude Reth.
 
 The node supplies its own Reth EVM wrapper and block executor around `DogeOSEvm`.
 Construct it with `DogeOSFactory::create_with_version(spec, block, database, version)` to
@@ -107,7 +109,8 @@ Use `set_gas_params` for between-transaction gas updates; the pinned interpreter
 The merged Reth revision includes header-transform cancellation and rewind
 persistence error handling added after the previous pin `c493a31`. This
 adapter's locked package versions and dependency edges are preserved. The
-recorded adapter tests and fixture results below used Reth
+tagged commit differs from the merged revision only in `UPSTREAM_PATCHES.md`.
+The recorded adapter tests and fixture results below used Reth
 `d0413bccbc0c08829ae42f4d9bc65d8ddddedb51` and predate the merged pin.
 
 ## Execution fixtures

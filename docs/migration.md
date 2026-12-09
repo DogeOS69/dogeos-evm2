@@ -47,13 +47,14 @@ still use revm types and cannot substitute for that evm2 revision. This manifest
 those patches for standalone verification; the node must carry them at its own root.
 
 The optional `reth` feature implies `std` and adds `TransactionEnvMut` for
-`DogeOSTransaction`. The dependency pins
-`a5c9d8806d2aba65b95154dcc3d512ec92bf1fe5` from the canonical DogeOS
-`reth-v2.11.0` branch following the merge of PR #26. The queue is based
+`DogeOSTransaction`. The dependency selects `tag = "tsuki-v0.14.4-reth-v2.11.0"`,
+locked to `0d49e1a7227e1ec938ed67cbfbe3656061693c54`. The tagged commit
+adds only `UPSTREAM_PATCHES.md` changes to the merged PR #26 revision
+`a5c9d8806d2aba65b95154dcc3d512ec92bf1fe5`. The queue is based
 directly on pristine upstream v2.11.0
 (`b9abbcc1b982755baa9021e6874e2e58936ca65f`). Consumers enabling the Reth
-feature must use the same immutable revision to share Reth trait and type
-identities. Reth remains outside the default and no-default-feature library
+feature must select the same tag and locked commit to share Reth trait and
+type identities. Reth remains outside the default and no-default-feature library
 build graphs.
 
 `DogeOSEnvelope`, `DogeOSTransaction`, and `L1Message` implement Alloy `Transaction`.
