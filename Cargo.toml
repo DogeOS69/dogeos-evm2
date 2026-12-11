@@ -14,7 +14,7 @@ alloy-primitives = { version = "=1.6.1", default-features = false }
 # Match hegota-devnet-0's evm2 revision, including its macros.
 evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "7a32544b8b7c1d559ee9436c951209f512fd7f1d", default-features = false }
 evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "7a32544b8b7c1d559ee9436c951209f512fd7f1d" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "52d38e82892b9127e90ce0b2091ed7959d7eb2cb", default-features = false, optional = true }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "cb362b83504326e34b2bc31ac198dc3ac25badc1", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
