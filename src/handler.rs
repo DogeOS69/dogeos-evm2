@@ -523,8 +523,6 @@ fn execute(
         gas_limit,
         floor_gas: prepared.floor,
         initial_state_gas: 0,
-        // DogeOS inherits Shanghai and never enables EIP-8037 state gas.
-        state_refund: 0,
         result,
     })
 }

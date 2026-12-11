@@ -2,6 +2,19 @@
 
 DogeOS execution rules on the evm2 interpreter. The fork selector starts from Shanghai and applies the historical DogeOS rules through TsukiV2. The block executor supplies the active fork, authenticated sender, original signed transaction encoding, and fork-specific compression inputs.
 
+## Kasei experiment branch
+
+`codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-0`
+at `5f26a52e15d2dd52d823fc44ad76138868de2cd0`. Its `reth` feature uses the sibling
+`../reth` checkout on `codex/kasei-hegota`; consumers must carry the matching root
+Cargo patches. These local paths must be replaced with published immutable pins
+before release.
+
+The dependency upgrade retains the existing DogeOS selector through TsukiV2.
+It does not activate Kasei opcodes, precompiles, frame transactions or gas rules.
+Validation: 10 integration tests and one doctest pass with `--all-features`;
+`cargo check --locked --no-default-features` also passes on Rust 1.100.0.
+
 ## Integration
 
 The example uses an in-memory database and a synthetic recovered transaction. Its inputs demonstrate the API. A block executor supplies authoritative state and the original transaction bytes.
