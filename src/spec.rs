@@ -14,10 +14,10 @@ pub enum DogeOSSpecId {
     FEYNMAN = 6,
     GALILEO = 7,
     TSUKI = 8,
-    /// Conservative default; callers select active forks explicitly.
+    /// Default until Kasei execution rules are implemented. Select active forks explicitly.
     #[default]
     TSUKI_V2 = 9,
-    /// Kasei: TsukiV2 plus EIP-8141, EIP-7851 and EIP-8151.
+    /// Kasei fork boundary; currently inherits TsukiV2 execution rules.
     KASEI = 10,
 }
 

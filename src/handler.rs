@@ -99,14 +99,6 @@ pub(crate) fn registry() -> TxRegistry<DogeOSTypes, TxResult<DogeOSTypes>> {
             ),
         )
         .with_handler(
-            6,
-            |tx| match &tx.envelope {
-                DogeOSEnvelope::Eip8141(tx) => Some(tx),
-                _ => None,
-            },
-            ethereum::eip8141::FrameHandler::<DogeOSFrameHooks>::new(),
-        )
-        .with_handler(
             L1_MESSAGE_TYPE,
             |tx| match &tx.envelope {
                 DogeOSEnvelope::L1Message(tx) => Some(tx),
@@ -350,11 +342,7 @@ fn validate_gas(
 }
 
 fn check_sender_code(version: &Version, code: &evm2::bytecode::Bytecode) -> HandlerResult<()> {
-    if version.feature(EvmFeatures::EIP3607)
-        && !code.is_empty()
-        && (!code.is_eip7702()
-            || (version.feature(EvmFeatures::EIP7851) && code.is_ecdsa_disabled()))
-    {
+    if version.feature(EvmFeatures::EIP3607) && !code.is_empty() && !code.is_eip7702() {
         return Err(HandlerError::RejectCallerWithCode);
     }
     Ok(())
@@ -541,7 +529,6 @@ fn execute(
 
 fn apply_authorizations(host: &mut DogeOSHost<'_>, tx: &LazyTxEip7702) -> HandlerResult<u64> {
     let chain_id = U256::from(host.version().chain_id);
-    let host_version_is_kasei = host.feature(EvmFeatures::EIP7851);
     let mut refunded_accounts = 0;
     for authorization in tx.authorizations() {
         let id = authorization.chain_id();
@@ -554,10 +541,7 @@ fn apply_authorizations(host: &mut DogeOSHost<'_>, tx: &LazyTxEip7702) -> Handle
         let mut account = host.state_mut().account(&authority)?;
         account.warm();
         let code = account.load_code()?;
-        if (!code.is_empty() && !code.is_eip7702())
-            || (host_version_is_kasei && code.is_ecdsa_disabled())
-            || account.nonce() != authorization.nonce()
-        {
+        if (!code.is_empty() && !code.is_eip7702()) || account.nonce() != authorization.nonce() {
             continue;
         }
         if account.exists() || account.is_touched() {
@@ -577,50 +561,4 @@ fn credit(host: &mut DogeOSHost<'_>, address: Address, value: U256) -> HandlerRe
         account.set_balance(balance);
     }
     Ok(())
-}
-
-/// Keeps native frame authorization and escrow while applying DogeOS DA and beneficiary rules.
-struct DogeOSFrameHooks;
-
-impl evm2::evm::handler::TxHandlerHooks<DogeOSTypes> for DogeOSFrameHooks {
-    fn frame_additional_fee(
-        host: &mut DogeOSHost<'_>,
-        envelope: &crate::DogeOSTransaction,
-    ) -> HandlerResult<U256> {
-        validate_header(host)?;
-        // This is a fee-paying transaction even if its sender is the L1 system address: the
-        // frame payer is authenticated by execution, not by the recovered-envelope metadata.
-        if !host.feature(EvmFeatures::FEE_CHARGE) {
-            return Ok(U256::ZERO);
-        }
-        let spec = host.config_spec_id();
-        let info = L1BlockInfo::try_fetch_from_state(host.state_mut(), spec)?;
-        host.ext_mut().l1_block_info = info;
-        l1_cost(host, &envelope.l1_fee)
-    }
-
-    fn settle_frame_transaction(
-        host: &mut DogeOSHost<'_>,
-        envelope: &crate::DogeOSTransaction,
-        prepared: &ethereum::eip8141::PreparedFrameTx,
-        result: TxResult<DogeOSTypes>,
-    ) -> HandlerResult<TxResult<DogeOSTypes>> {
-        let base_fee = host
-            .block()
-            .basefee
-            .saturating_mul(U256::from(result.tx_gas_used()));
-        let result = evm2::evm::handler::DefaultTxHandlerHooks::settle_frame_transaction(
-            host, envelope, prepared, result,
-        )?;
-        host.tx_env_mut().ext.l1_fee_inputs = envelope.l1_fee.clone();
-        // DogeOS pays the full execution charge to the beneficiary, including base fee.
-        if host.feature(EvmFeatures::FEE_CHARGE) {
-            credit(
-                host,
-                host.block().beneficiary,
-                base_fee.min(result.frame.as_ref().unwrap().precharge - prepared.additional_fee),
-            )?;
-        }
-        Ok(result)
-    }
 }

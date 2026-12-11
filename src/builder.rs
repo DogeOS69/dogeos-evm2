@@ -57,16 +57,14 @@ pub struct DogeOSConfig<const BASE: u32, const FORK: u32>;
 
 impl<const BASE: u32, const FORK: u32> EvmConfig<DogeOSTypes> for DogeOSConfig<BASE, FORK> {
     const BASE_SPEC_ID: SpecId = SpecId::try_from_u32(BASE).unwrap();
-    const OPCODE_CONFIG: &'static OpcodeConfig<DogeOSTypes> = &if FORK >= DogeOSSpecId::KASEI as u32
-    {
-        instructions::opcode_config::<Self, true, true, true>()
-    } else if FORK >= DogeOSSpecId::GALILEO as u32 {
-        instructions::opcode_config::<Self, true, true, false>()
-    } else if FORK >= DogeOSSpecId::CURIE as u32 {
-        instructions::opcode_config::<Self, true, false, false>()
-    } else {
-        instructions::opcode_config::<Self, false, false, false>()
-    };
+    const OPCODE_CONFIG: &'static OpcodeConfig<DogeOSTypes> =
+        &if FORK >= DogeOSSpecId::GALILEO as u32 {
+            instructions::opcode_config::<Self, true, true>()
+        } else if FORK >= DogeOSSpecId::CURIE as u32 {
+            instructions::opcode_config::<Self, true, false>()
+        } else {
+            instructions::opcode_config::<Self, false, false>()
+        };
 }
 
 impl EvmConfigSelector<DogeOSTypes> for DogeOSConfigSelector {
@@ -74,9 +72,7 @@ impl EvmConfigSelector<DogeOSTypes> for DogeOSConfigSelector {
 
     fn execution_config(spec: DogeOSSpecId) -> ExecutionConfig<DogeOSTypes> {
         const SHANGHAI: u32 = SpecId::SHANGHAI as u32;
-        let config = if spec.enables(DogeOSSpecId::KASEI) {
-            ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::KASEI as u32 }>>()
-        } else if spec.enables(DogeOSSpecId::GALILEO) {
+        let config = if spec.enables(DogeOSSpecId::GALILEO) {
             ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::GALILEO as u32 }>>(
             )
         } else if spec.enables(DogeOSSpecId::CURIE) {

@@ -81,20 +81,6 @@ impl<'db> DogeOSEvm<'db> {
         self.host.validate_tx(tx)
     }
 
-    /// Executes the public-pool authorization prefix, discarding its effects.
-    pub fn validate_frame_prefix_with_inspector(
-        &mut self,
-        tx: &Recovered<DogeOSTransaction>,
-        prefix_end: usize,
-        inspector: &mut UserInspector<'_>,
-    ) -> HandlerResult<evm2::ethereum::eip8141::FrameValidationResult> {
-        self.host.validate_frame_prefix_with_inspector(
-            tx,
-            prefix_end,
-            &mut GuardedInspector::Borrowed(RefCell::new(inspector)),
-        )
-    }
-
     /// Executes a protocol call with no transaction fees or nonce update.
     pub fn system_call(&mut self, tx: SystemTx) -> HandlerResult<ExecutedTx<'_, 'db, DogeOSTypes>> {
         // evm2 normally removes its inspector on this path. Leave the guard installed and

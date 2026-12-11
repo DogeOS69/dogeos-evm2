@@ -17,7 +17,6 @@ pub(crate) const fn opcode_config<
     C: EvmConfig<DogeOSTypes>,
     const CURIE: bool,
     const GALILEO: bool,
-    const KASEI: bool,
 >() -> OpcodeConfig<DogeOSTypes> {
     let mut table = OpcodeConfig::base::<C>();
     table.set_instruction::<blockhash>(op::BLOCKHASH, 20);
@@ -37,15 +36,6 @@ pub(crate) const fn opcode_config<
         table.set_instruction::<eth::clz<DogeOSTypes>>(op::CLZ, 5);
     } else {
         table.set_instruction::<inactive>(op::CLZ, 5);
-    }
-    if KASEI {
-        table.set_instruction::<eth::approve<DogeOSTypes>>(op::APPROVE, 0);
-        table.set_instruction::<eth::txparam<DogeOSTypes>>(op::TXPARAM, 2);
-        table.set_instruction::<eth::framedataload<DogeOSTypes>>(op::FRAMEDATALOAD, 3);
-        table.set_instruction::<eth::framedatacopy<DogeOSTypes>>(op::FRAMEDATACOPY, 3);
-        table.set_instruction::<eth::frameparam<DogeOSTypes>>(op::FRAMEPARAM, 2);
-        table.set_instruction::<eth::hasclaim<DogeOSTypes>>(op::HASCLAIM, 3);
-        table.set_instruction::<eth::setselfdelegate<DogeOSTypes>>(op::SETSELFDELEGATE, 0);
     }
     table
 }
