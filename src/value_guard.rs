@@ -160,6 +160,14 @@ fn check_transfer(host: &mut DogeOSHost<'_>, message: &Message, create: bool) ->
         return Ok(false);
     }
 
+    // The native CREATE checkpoint preserves the nested creator nonce on child failure.
+    if create
+        && message.depth > initial_depth
+        && host.feature(evm2::EvmFeatures::CHECK_CREATE_ENDOWMENT)
+    {
+        return Ok(false);
+    }
+
     let state = host.state_mut();
     let sender = state.account_info_untracked(&message.caller)?;
     let (balance, nonce) = sender.map_or((U256::ZERO, 0), |info| (info.balance, info.nonce));
