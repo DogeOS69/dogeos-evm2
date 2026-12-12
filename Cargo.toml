@@ -14,7 +14,7 @@ alloy-primitives = { version = "=1.6.1", default-features = false }
 # Match hegota-devnet-0's evm2 revision, including its macros.
 evm2 = { git = "https://github.com/Rimeeeeee/evm2", rev = "53b89f1a705544c4143e4a91a91959cf59afaeae", default-features = false }
 evm2-macros = { git = "https://github.com/Rimeeeeee/evm2", rev = "53b89f1a705544c4143e4a91a91959cf59afaeae" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "3352afa1363abf3bb4e641d6840a1fa68315bb03", default-features = false, optional = true }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "ff1e28d87886f422baaf8522518fa74fdf28fa0e", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
@@ -30,11 +30,11 @@ reth = ["std", "dep:reth-evm", "reth-evm/std"]
 # Root patches are not inherited by consumers. The node must carry the same patch.
 [patch.crates-io]
 # reth-core
-reth-codecs = { git = "https://github.com/Rimeeeeee/reth-core", rev = "abe5abcb3364dea52f16407ae1bcb6aa09c86db4" }
-reth-codecs-derive = { git = "https://github.com/Rimeeeeee/reth-core", rev = "abe5abcb3364dea52f16407ae1bcb6aa09c86db4" }
-reth-primitives-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "abe5abcb3364dea52f16407ae1bcb6aa09c86db4" }
-reth-rpc-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "abe5abcb3364dea52f16407ae1bcb6aa09c86db4" }
-reth-zstd-compressors = { git = "https://github.com/Rimeeeeee/reth-core", rev = "abe5abcb3364dea52f16407ae1bcb6aa09c86db4" }
+reth-codecs = { git = "https://github.com/Rimeeeeee/reth-core", rev = "1d3b710dd0b116784d08ac50c9a4f04088ce1ae7" }
+reth-codecs-derive = { git = "https://github.com/Rimeeeeee/reth-core", rev = "1d3b710dd0b116784d08ac50c9a4f04088ce1ae7" }
+reth-primitives-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "1d3b710dd0b116784d08ac50c9a4f04088ce1ae7" }
+reth-rpc-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "1d3b710dd0b116784d08ac50c9a4f04088ce1ae7" }
+reth-zstd-compressors = { git = "https://github.com/Rimeeeeee/reth-core", rev = "1d3b710dd0b116784d08ac50c9a4f04088ce1ae7" }
 
 alloy-consensus = { git = "https://github.com/Rimeeeeee/alloy", rev = "281dba09cd029b893ef6929a0e842a3df2cc232a" }
 alloy-consensus-any = { git = "https://github.com/Rimeeeeee/alloy", rev = "281dba09cd029b893ef6929a0e842a3df2cc232a" }
