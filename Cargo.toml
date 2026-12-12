@@ -12,9 +12,9 @@ alloy-consensus = { version = "=2.8.0", default-features = false }
 alloy-eips = { version = "=2.8.0", default-features = false }
 alloy-primitives = { version = "=1.6.1", default-features = false }
 # Match hegota-devnet-0's evm2 revision, including its macros.
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "29a929af0fe4fc48d26f6d306b9a729fab2ec0de", default-features = false }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "29a929af0fe4fc48d26f6d306b9a729fab2ec0de" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "9b22117527811d2ece4add8cf9bd9667cc3482c1", default-features = false, optional = true }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6", default-features = false }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "e2dbcaa5d91fc23b6b04d8a74ce0142670a31f50", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
@@ -30,11 +30,11 @@ reth = ["std", "dep:reth-evm", "reth-evm/std"]
 # Root patches are not inherited by consumers. The node must carry the same patch.
 [patch.crates-io]
 # reth-core
-reth-codecs = { git = "https://github.com/Rimeeeeee/reth-core", rev = "23a529dc3011ace06986637e871aadf5a33b1f95" }
-reth-codecs-derive = { git = "https://github.com/Rimeeeeee/reth-core", rev = "23a529dc3011ace06986637e871aadf5a33b1f95" }
-reth-primitives-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "23a529dc3011ace06986637e871aadf5a33b1f95" }
-reth-rpc-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "23a529dc3011ace06986637e871aadf5a33b1f95" }
-reth-zstd-compressors = { git = "https://github.com/Rimeeeeee/reth-core", rev = "23a529dc3011ace06986637e871aadf5a33b1f95" }
+reth-codecs = { git = "https://github.com/Rimeeeeee/reth-core", rev = "0aaafdc2a1b856852eb456d0b659d95789901ece" }
+reth-codecs-derive = { git = "https://github.com/Rimeeeeee/reth-core", rev = "0aaafdc2a1b856852eb456d0b659d95789901ece" }
+reth-primitives-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "0aaafdc2a1b856852eb456d0b659d95789901ece" }
+reth-rpc-traits = { git = "https://github.com/Rimeeeeee/reth-core", rev = "0aaafdc2a1b856852eb456d0b659d95789901ece" }
+reth-zstd-compressors = { git = "https://github.com/Rimeeeeee/reth-core", rev = "0aaafdc2a1b856852eb456d0b659d95789901ece" }
 
 alloy-consensus = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b5ad6db86a38604eff0a8d9728b2ef75411" }
 alloy-consensus-any = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b5ad6db86a38604eff0a8d9728b2ef75411" }
@@ -71,5 +71,5 @@ alloy-transport-ws = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b
 alloy-tx-macros = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b5ad6db86a38604eff0a8d9728b2ef75411" }
 
 [patch."https://github.com/Rimeeeeee/evm2"]
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "29a929af0fe4fc48d26f6d306b9a729fab2ec0de" }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "29a929af0fe4fc48d26f6d306b9a729fab2ec0de" }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
