@@ -12,9 +12,9 @@ alloy-consensus = { version = "=2.8.0", default-features = false }
 alloy-eips = { version = "=2.8.0", default-features = false }
 alloy-primitives = { version = "=1.6.1", default-features = false }
 # Match hegota-devnet-0's evm2 revision, including its macros.
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "497312acb219a5c48f96d8bad8c0592e145eae11", default-features = false }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "497312acb219a5c48f96d8bad8c0592e145eae11" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "efee909af652393079ab152749d8e87ea2e03ba8", default-features = false, optional = true }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "20b59f458632c07885a96f95447f078d86895048", default-features = false }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "20b59f458632c07885a96f95447f078d86895048" }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "6f10dfa3732dc5a23f876c30b96072e70e4bc848", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
@@ -73,5 +73,5 @@ alloy-tx-macros = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b5ad
 
 # Unify reth-core's original interpreter source with the DogeOS fee-hook patch.
 [patch."https://github.com/Rimeeeeee/evm2"]
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "497312acb219a5c48f96d8bad8c0592e145eae11" }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "497312acb219a5c48f96d8bad8c0592e145eae11" }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "20b59f458632c07885a96f95447f078d86895048" }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "20b59f458632c07885a96f95447f078d86895048" }
