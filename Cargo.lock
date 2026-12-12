@@ -1598,7 +1598,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "evm2"
 version = "1.0.0"
-source = "git+https://github.com/Rimeeeeee/evm2?rev=1c76123722fde87aaa2060f9be59cda2a6b26778#1c76123722fde87aaa2060f9be59cda2a6b26778"
+source = "git+https://github.com/DogeOS69/evm2?rev=29a929af0fe4fc48d26f6d306b9a729fab2ec0de#29a929af0fe4fc48d26f6d306b9a729fab2ec0de"
 dependencies = [
  "alloy-consensus",
  "alloy-eip7928",
@@ -1637,7 +1637,7 @@ dependencies = [
 [[package]]
 name = "evm2-macros"
 version = "1.0.0"
-source = "git+https://github.com/Rimeeeeee/evm2?rev=1c76123722fde87aaa2060f9be59cda2a6b26778#1c76123722fde87aaa2060f9be59cda2a6b26778"
+source = "git+https://github.com/DogeOS69/evm2?rev=29a929af0fe4fc48d26f6d306b9a729fab2ec0de#29a929af0fe4fc48d26f6d306b9a729fab2ec0de"
 dependencies = [
  "proc-macro2",
  "quote",
