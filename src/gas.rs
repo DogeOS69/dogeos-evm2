@@ -37,5 +37,13 @@ pub const fn version(spec: DogeOSSpecId, chain_id: u64) -> Version {
     if spec.enables(DogeOSSpecId::TSUKI) {
         version.tx_gas_limit_cap = TSUKI_TX_GAS_LIMIT_CAP;
     }
+    if spec.enables(DogeOSSpecId::KASEI) {
+        version.features.insert(EvmFeatures::EIP8141);
+        version.features.insert(EvmFeatures::EIP7851);
+        version.features.insert(EvmFeatures::EIP8151);
+        version.gas_params.set(GasId::SetSelfDelegate, 9_500);
+        // Frame envelopes may carry blob hashes upstream; DogeOS never accepts them.
+        version.max_blobs_per_tx = 0;
+    }
     version
 }
