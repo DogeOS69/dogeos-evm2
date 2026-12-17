@@ -11,10 +11,10 @@ repository = "https://github.com/DogeOS69/dogeos-evm2"
 alloy-consensus = { version = "=2.8.0", default-features = false }
 alloy-eips = { version = "=2.8.0", default-features = false }
 alloy-primitives = { version = "=1.6.1", default-features = false }
-# Match hegota-devnet-0's evm2 revision, including its macros.
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6", default-features = false }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "e2dbcaa5d91fc23b6b04d8a74ce0142670a31f50", default-features = false, optional = true }
+# Pin the checked CREATE patch on hegota-devnet-0 and its matching macros.
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "cf55bc5346fbfe99a1981a874f91d4b8b29d84d0", default-features = false }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "cf55bc5346fbfe99a1981a874f91d4b8b29d84d0" }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "d3fec64366e06a06f9e39ee0de15933934cc9a88", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
@@ -71,5 +71,5 @@ alloy-transport-ws = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b
 alloy-tx-macros = { git = "https://github.com/Rimeeeeee/alloy", rev = "d5c05b5ad6db86a38604eff0a8d9728b2ef75411" }
 
 [patch."https://github.com/Rimeeeeee/evm2"]
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "1ecd85edca208374d79fbd9c2b54375224bbe6c6" }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "cf55bc5346fbfe99a1981a874f91d4b8b29d84d0" }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "cf55bc5346fbfe99a1981a874f91d4b8b29d84d0" }
