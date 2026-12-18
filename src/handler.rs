@@ -522,6 +522,7 @@ fn execute(
         gas_price,
         gas_limit,
         floor_gas: prepared.floor,
+        intrinsic_gas_required: prepared.intrinsic,
         initial_state_gas: 0,
         result,
     })
