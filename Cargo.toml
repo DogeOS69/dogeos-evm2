@@ -14,7 +14,7 @@ alloy-primitives = { version = "=1.8.1", default-features = false }
 # Pin the checked CREATE patch on hegota-devnet-0 and its matching macros.
 evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44", default-features = false }
 evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "377898fffe191e990d9bf87b25c880349310f672", default-features = false, optional = true }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "4ae55edeb3fcadf5f09d8e00290ee00c59bd005c", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
