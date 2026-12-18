@@ -11,13 +11,14 @@ repository = "https://github.com/DogeOS69/dogeos-evm2"
 alloy-consensus = { version = "=2.9.0", default-features = false }
 alloy-eips = { version = "=2.9.0", default-features = false }
 alloy-primitives = { version = "=1.8.1", default-features = false }
-# Pin the checked CREATE patch on hegota-devnet-0 and its matching macros.
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44", default-features = false }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "4ae55edeb3fcadf5f09d8e00290ee00c59bd005c", default-features = false, optional = true }
+# Pin the checked CREATE and frame fee patches with matching macros.
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "84f3fbb9c5d47f8abe13762fa2db8b33ee580103", default-features = false }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "84f3fbb9c5d47f8abe13762fa2db8b33ee580103" }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "020f4a1b9748abe27be9eb25bb8ce5f08e206a36", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
+lean_sphincs = { git = "https://github.com/leanEthereum/leanVM", rev = "c61a17c4349fc810cb3715cf6d7ae71a871da365", features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -70,6 +71,7 @@ alloy-transport-ipc = { git = "https://github.com/Rimeeeeee/alloy", rev = "8455c
 alloy-transport-ws = { git = "https://github.com/Rimeeeeee/alloy", rev = "8455c32b48eded1cf64d255daaa547fc19d22291" }
 alloy-tx-macros = { git = "https://github.com/Rimeeeeee/alloy", rev = "8455c32b48eded1cf64d255daaa547fc19d22291" }
 
+# Unify reth-core's original interpreter source with the DogeOS fee-hook patch.
 [patch."https://github.com/Rimeeeeee/evm2"]
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44" }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "8407f43a95cf9147a099ecc1dfe45215afa59f44" }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "84f3fbb9c5d47f8abe13762fa2db8b33ee580103" }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "84f3fbb9c5d47f8abe13762fa2db8b33ee580103" }

@@ -1,7 +1,7 @@
 //! Recovered transactions and the rollup fee inputs supplied by the block executor.
 
 use alloy_consensus::{
-    Transaction, TxEip1559, TxEip2930, TxEip7702, TxLegacy, transaction::Recovered,
+    Transaction, TxEip1559, TxEip2930, TxEip7702, TxEip8141, TxLegacy, transaction::Recovered,
 };
 use alloy_eips::{eip2718::Typed2718, eip2930::AccessList, eip7702::SignedAuthorization};
 use alloy_primitives::{B256, Bytes, TxKind, U256};
@@ -128,6 +128,7 @@ pub enum DogeOSEnvelope {
     Eip2930(TxEip2930),
     Eip1559(TxEip1559),
     Eip7702(LazyTxEip7702),
+    Eip8141(TxEip8141),
     L1Message(L1Message),
 }
 
@@ -138,6 +139,7 @@ impl DogeOSEnvelope {
             Self::Eip2930(tx) => tx,
             Self::Eip1559(tx) => tx,
             Self::Eip7702(tx) => tx,
+            Self::Eip8141(tx) => tx,
             Self::L1Message(tx) => tx,
         }
     }
@@ -150,6 +152,7 @@ impl Typed2718 for DogeOSEnvelope {
             Self::Eip2930(_) => 1,
             Self::Eip1559(_) => 2,
             Self::Eip7702(_) => 4,
+            Self::Eip8141(_) => 6,
             Self::L1Message(_) => L1_MESSAGE_TYPE,
         }
     }
@@ -182,6 +185,12 @@ impl From<TxEip7702> for DogeOSEnvelope {
 impl From<LazyTxEip7702> for DogeOSEnvelope {
     fn from(tx: LazyTxEip7702) -> Self {
         Self::Eip7702(tx)
+    }
+}
+
+impl From<TxEip8141> for DogeOSEnvelope {
+    fn from(tx: TxEip8141) -> Self {
+        Self::Eip8141(tx)
     }
 }
 
@@ -222,6 +231,8 @@ impl DogeOSTransaction {
             DogeOSEnvelope::Eip1559(tx) => tx.gas_limit = gas_limit,
             DogeOSEnvelope::Eip7702(tx) => tx.gas_limit = gas_limit,
             DogeOSEnvelope::L1Message(tx) => tx.gas_limit = gas_limit,
+            // Frame budgets are individually signed and cannot be replaced by a scalar.
+            DogeOSEnvelope::Eip8141(_) => {}
         }
     }
 
@@ -232,6 +243,7 @@ impl DogeOSTransaction {
             DogeOSEnvelope::Eip2930(tx) => tx.nonce = nonce,
             DogeOSEnvelope::Eip1559(tx) => tx.nonce = nonce,
             DogeOSEnvelope::Eip7702(tx) => tx.nonce = nonce,
+            DogeOSEnvelope::Eip8141(tx) => tx.nonce = nonce,
             DogeOSEnvelope::L1Message(_) => {}
         }
     }
@@ -265,6 +277,7 @@ impl DogeOSTransaction {
             DogeOSEnvelope::Eip1559(tx) => tx.access_list = access_list,
             DogeOSEnvelope::Eip7702(tx) => tx.access_list = access_list,
             DogeOSEnvelope::L1Message(tx) => tx.access_list = access_list,
+            DogeOSEnvelope::Eip8141(_) => {}
         }
     }
 }
@@ -279,6 +292,16 @@ impl Typed2718 for DogeOSTransaction {
 macro_rules! impl_transaction {
     ($ty:ty) => {
         impl Transaction for $ty {
+            fn frame_transaction(&self) -> Option<&TxEip8141> {
+                self.transaction().frame_transaction()
+            }
+            fn max_fee_per_gas_u256(&self) -> U256 {
+                self.transaction().max_fee_per_gas_u256()
+            }
+            fn max_priority_fee_per_gas_u256(&self) -> Option<U256> {
+                self.transaction().max_priority_fee_per_gas_u256()
+            }
+
             fn chain_id(&self) -> Option<u64> {
                 self.transaction().chain_id()
             }
