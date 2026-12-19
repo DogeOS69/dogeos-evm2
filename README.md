@@ -4,9 +4,9 @@ DogeOS execution rules on the evm2 interpreter. The fork selector starts from Sh
 
 ## Kasei experiment branch
 
-`codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-0`
-at `5f26a52e15d2dd52d823fc44ad76138868de2cd0`. Its `reth` feature pins
-`DogeOS69/reth` at `cb362b83504326e34b2bc31ac198dc3ac25badc1`. Consumers must carry
+`codex/kasei-pq` follows the dependency family of Reth `hegota-devnet-0`
+at `2c85cc6ebb1c7c01cc65b26febd9084fdcdb7cf8`. Its `reth` feature pins
+`DogeOS69/reth` at `020f4a1b9748abe27be9eb25bb8ce5f08e206a36`. Consumers must carry
 the matching root Cargo patches. No sibling checkout is required.
 
 `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) adds only EIP-8141,
@@ -20,7 +20,7 @@ fee is reserved inside the signed `max_fee` budget; it is never added as a separ
 sender debit. The beneficiary receives the execution fee and DA fee under DogeOS
 fee rules. Prefix validation uses the same fee hook and discards its state writes.
 The native interpreter fee extension is pinned to `DogeOS69/evm2` at
-`7a32544b8b7c1d559ee9436c951209f512fd7f1d`.
+`84f3fbb9c5d47f8abe13762fa2db8b33ee580103`.
 
 The Kasei tests cover activation, sponsored execution, DA budget rejection, real
 leanSPHINCS signatures, blob rejection and retirement of outer ECDSA authorization.
