@@ -5,16 +5,14 @@ DogeOS execution rules on the evm2 interpreter. The fork selector starts from Sh
 ## Kasei experiment branch
 
 `codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-0`
-at `5f26a52e15d2dd52d823fc44ad76138868de2cd0`. Its `reth` feature pins
-`DogeOS69/reth` at `1c35135572cb6799effb7b586b7c1320c9d70df6`. Consumers must carry
+at `2c85cc6ebb1c7c01cc65b26febd9084fdcdb7cf8`. Its `reth` feature pins
+`DogeOS69/reth` at `4ae55edeb3fcadf5f09d8e00290ee00c59bd005c`. Consumers must carry
 the matching root Cargo patches. No sibling checkout is required.
 
 The selector recognizes `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) as
 a boundary after TsukiV2. It currently inherits TsukiV2 execution rules. The default
 remains TsukiV2; Kasei opcodes, precompiles, frame transactions and gas rules are
 separate implementation work.
-Validation: three spec tests, 10 integration tests and one doctest pass with `--all-features`;
-`cargo check --locked --no-default-features` also passes on Rust 1.100.0.
 
 ## Integration
 
