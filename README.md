@@ -4,15 +4,26 @@ DogeOS execution rules on the evm2 interpreter. The fork selector starts from Sh
 
 ## Kasei experiment branch
 
-`codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-0`
+`codex/kasei-pq` follows the dependency family of Reth `hegota-devnet-0`
 at `2c85cc6ebb1c7c01cc65b26febd9084fdcdb7cf8`. Its `reth` feature pins
-`DogeOS69/reth` at `4ae55edeb3fcadf5f09d8e00290ee00c59bd005c`. Consumers must carry
+`DogeOS69/reth` at `020f4a1b9748abe27be9eb25bb8ce5f08e206a36`. Consumers must carry
 the matching root Cargo patches. No sibling checkout is required.
 
-The selector recognizes `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) as
-a boundary after TsukiV2. It currently inherits TsukiV2 execution rules. The default
-remains TsukiV2; Kasei opcodes, precompiles, frame transactions and gas rules are
-separate implementation work.
+`DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) adds only EIP-8141,
+EIP-7851 and EIP-8151 to TsukiV2. It enables frame transactions with direct
+leanSPHINCS verification, self-delegation and ECDSA retirement. The default remains
+TsukiV2; the node supplies the activation schedule. Blobs, KZG, BLS12-381 and
+EIP-8288 remain disabled.
+
+Frame transactions charge execution and DA fees to their approved payer. The DA
+fee is reserved inside the signed `max_fee` budget; it is never added as a separate
+sender debit. The beneficiary receives the execution fee and DA fee under DogeOS
+fee rules. Prefix validation uses the same fee hook and discards its state writes.
+The native interpreter fee extension is pinned to `DogeOS69/evm2` at
+`84f3fbb9c5d47f8abe13762fa2db8b33ee580103`.
+
+The Kasei tests cover activation, sponsored execution, DA budget rejection, real
+leanSPHINCS signatures, blob rejection and retirement of outer ECDSA authorization.
 
 ## Integration
 
@@ -90,7 +101,10 @@ fn main() -> HandlerResult<()> {
 
 See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations.
 
-## Reth v2.11.0 integration
+## Historical Reth v2.11.0 integration
+
+The following records the pre-Kasei baseline. Current experimental source pins
+are listed above and in Cargo.toml.
 
 The adapter pins evm2 and its macros to the Reth v2.11.0 release revision
 `66687c18b34d3bdbb899f5eb7605070615c03475`, with Alloy consensus/EIPs 2.5.0 and
