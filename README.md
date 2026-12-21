@@ -5,8 +5,8 @@ DogeOS execution rules on the evm2 interpreter. The fork selector starts from Sh
 ## Kasei experiment branch
 
 `codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-0`
-at `2c85cc6ebb1c7c01cc65b26febd9084fdcdb7cf8`. Its `reth` feature pins
-`DogeOS69/reth` at `4ae55edeb3fcadf5f09d8e00290ee00c59bd005c`. Consumers must carry
+at `c4d92f4846888461c1dfd9e9662ddfe0bd09c8ea`. Its `reth` feature pins
+`DogeOS69/reth` at `3136a6a41a38008e2cf10bc2192b958007472b71`. Consumers must carry
 the matching root Cargo patches. No sibling checkout is required.
 
 The selector recognizes `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) as
