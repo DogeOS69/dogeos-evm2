@@ -4,15 +4,39 @@ DogeOS execution rules on the evm2 interpreter. The fork selector starts from Sh
 
 ## Kasei experiment branch
 
-`codex/kasei-experiment` follows the dependency family of Reth `hegota-devnet-1`
+`codex/kasei-pq` follows the dependency family of Reth `hegota-devnet-1`
 at `e9b4fda90ea4c9106d65ae9931e07ed25ba6a393`. Its `reth` feature pins
-`DogeOS69/reth` at `f4d995ad57e4acbe8baae54ab2740e29837e2289`. Consumers must carry
+`DogeOS69/reth` at `c6ed79ba2b93ec896c44703c3c06d84492d42f07`. Consumers must carry
 the matching root Cargo patches. No sibling checkout is required.
 
-The selector recognizes `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) as
-a boundary after TsukiV2. It currently inherits TsukiV2 execution rules. The default
-remains TsukiV2; Kasei opcodes, precompiles, frame transactions and gas rules are
-separate implementation work.
+`DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) adds only EIP-8141,
+EIP-7851 and EIP-8151 to TsukiV2. It enables frame transactions with direct
+leanSPHINCS verification, self-delegation and ECDSA retirement. The default remains
+TsukiV2. The node supplies the activation schedule. Blobs, block access lists,
+KZG, BLS12-381 and EIP-8288 remain disabled.
+
+Frame intrinsic gas starts at 12,000. Both signed fee fields must fit in
+128 bits. Proof signing sets the elision bit (0x40) and substitutes the
+four-byte big-endian witness length for the witness. Regenerate signatures
+made with the previous devnet-1 encoding.
+
+The devnet-1 frame verifier accepts a length-prefixed leanSPHINCS claim with a
+40-byte public key and a 40-byte message. A zero message selects the transaction's
+`signing_hash_40()`. The verifier costs 23,500 gas plus 100 for frame entry.
+Kasei enables `VOUCH` at 100 gas and charges `SETSELFDELEGATE` a 100-gas read
+plus 9,000 gas when the delegation changes.
+
+Frame transactions charge execution and DA fees to their approved payer. The DA
+fee is reserved inside the signed `max_fee` budget. A sponsor can pay both fees
+without debiting the sender. The beneficiary receives the execution fee and DA fee under DogeOS
+fee rules. Prefix validation uses the same fee hook and discards its state writes.
+Reth enforces sender-only payments in the public pool. Block execution supports
+sponsored transactions.
+The native interpreter fee extension is pinned to `DogeOS69/evm2` at
+`ce36435fd5cffa09266623cc17e0b9981a9ac6f5`.
+
+The Kasei tests cover activation, sponsored execution, DA budget rejection, real
+leanSPHINCS signatures, blob rejection and retirement of outer ECDSA authorization.
 
 ## Integration
 

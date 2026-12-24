@@ -2,7 +2,7 @@
 
 The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a.
 
-The Kasei branch uses Hegotá devnet-1 with the DogeOS checked CREATE patch.
+The Kasei branch uses Hegotá devnet-1 with the DogeOS checked CREATE and frame fee patches.
 The [manifest](../Cargo.toml) pins the interpreter, its macros, Alloy, EIPs,
 reth-core and the optional Reth integration. Consumers must repeat the root
 Cargo patches so these crates share the same transaction and interpreter types.
@@ -16,12 +16,31 @@ Cargo patches so these crates share the same transaction and interpreter types.
 | chain | src/chain.rs | Stores the most recent oracle snapshot and the fork that initialized the system-call prewarm set. |
 | handler | src/handler.rs | Registry and sender checks for legacy, 2930, 1559, and Euclid 7702. Reads the oracle before sender validation. Through Tsuki, ordinary checks and the effective gas charge precede the L1 fee check against the remaining balance. TsukiV2 checks maximum gas payment plus value plus the L1 fee against the original balance using checked arithmetic. Authorization effects survive frame revert. The beneficiary receives full effective gas price times settled gas plus the L1 fee. |
 | handler, transaction | src/handler.rs, src/transaction.rs | L1 messages skip the ordinary cap and nonce comparison. They still check the block limit, intrinsic gas and the Feynman calldata floor on admission. From Euclid, insufficient value is handled as a first-frame OutOfFunds result. The receipt uses spent gas with no floor clamp or gas refund. The L1 fee oracle, sender gas charge, reimbursement, and beneficiary settlement are bypassed. Recovered messages carry the authenticated sender and calldata. |
-| transaction | src/transaction.rs | Typed 2718 dispatch and signed RLP plus compression inputs. The custom transaction kind is the L1 message. Blob transactions have no registry entry because the mapped spec is Shanghai. A normal registry transaction from the reserved system sender retains the source's L1-fee exemption. |
+| transaction | src/transaction.rs | Typed 2718 dispatch and signed RLP plus compression inputs. The custom transaction kind is the L1 message. Blob transactions have no registry entry because the mapped spec is Shanghai. An ordinary non-frame transaction from the reserved system sender retains the source's L1-fee exemption. |
 | system_call | src/system_call.rs, DogeOSEvm::system_call, evm2 Evm::system_call | Calls the supplied system address and calldata with the system gas budget. Skips transaction validation, nonce changes, and fees. The default caller is the canonical system address. The adapter carries the initialized precompile warm set into the call and checks child value transfers. |
 | builder, evm, exec | src/builder.rs, src/evm.rs, src/value_guard.rs, native evm2 ExecutedTx | Creates a guarded interpreter with a downstream database and optional inspector. Checks recipient balance overflow before native CALL, CREATE and CREATE2 transfers. Fork changes keep accepted state. Callers can accept, stream, detach or discard state changes and use the same pipeline with owned or borrowed inspectors. |
 | precompile/addresses, precompile/mod | src/precompile/addresses.rs, src/precompile/mod.rs | Starts with addresses 1–9. SHA-256 halts on Shanghai and enables at Bernoulli. RIPEMD-160 halts before Tsuki, then accepts at most 32 bytes. BLAKE2F remains registered and halts at every fork. P256VERIFY activates at Euclid and changes to Osaka pricing at Galileo. Newly active addresses are prewarmed. |
 | precompile/hash, precompile/blake2, precompile/bn254, precompile/modexp | src/precompile/mod.rs, evm2 precompile implementations | BN254 pairing accepts at most 768 bytes before Feynman, then uses unrestricted Istanbul pairing. MODEXP limits each declared operand length to 32 bytes before Galileo, then uses Osaka pricing with its 1,024-byte limit and the source's error ordering. Cryptographic operations use evm2's provider. |
 | precompile/transfer | src/precompile/transfer.rs | Tsuki activates the native DOGE transfer at 0xfd. It checks static context, direct call, caller, gas and the 96-byte ABI input. Insufficient funds or receiver overflow revert with 9,000 gas consumed. A database failure aborts execution. Balance changes and warming are journaled. |
+
+## Kasei frame transactions
+
+Kasei retains the TsukiV2 gas schedule and checked CREATE behavior. It adds
+EIP-8141 frame execution, EIP-7851 self-delegation and EIP-8151 recovery rules.
+The native interpreter runs the proof and approval frames. The adapter registers
+the devnet-1 opcodes, including `VOUCH` and memory-based `HASCLAIM`, and rejects
+frame blobs. Block access lists and SELFDESTRUCT remain disabled.
+Starting at Kasei, delegation to an address in the active DogeOS precompile
+table executes empty code. Direct calls retain their existing behavior.
+Default-account sender operations use one-byte selectors for delegation
+(`0x00`), key installation (`0x01`) and vouch (`0x02`).
+
+The signed fee budget covers execution, state gas and the fixed L1 fee. Approval
+escrows funds from the payer, who can differ from the sender during block
+execution. Only the sender nonce advances. The beneficiary receives the base
+fee, capped tip and L1 fee. Simulations with balance checks and top-ups disabled
+can collect less than the fixed fee. In this case the beneficiary receives only
+the amount collected. Prefix validation discards all balance and nonce changes.
 
 ## Downstream responsibilities
 

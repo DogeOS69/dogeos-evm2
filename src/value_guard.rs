@@ -110,6 +110,47 @@ impl Inspector<DogeOSTypes> for GuardedInspector<'_, '_> {
         self.with_user(|user| user.create_end(frame, message, result));
     }
 
+    fn ecrecover(&mut self, address: Address, digest: alloy_primitives::B256, permitted: bool) {
+        self.with_user(|user| user.ecrecover(address, digest, permitted));
+    }
+
+    fn frame_transaction_start(
+        &mut self,
+        tx: &alloc::sync::Arc<alloy_consensus::TxEip8141>,
+        gas: &evm2::ethereum::eip8141::FrameGas,
+        host: &mut DogeOSHost<'_>,
+    ) {
+        self.with_user(|user| user.frame_transaction_start(tx, gas, host));
+    }
+
+    fn frame_start(
+        &mut self,
+        index: usize,
+        frame: &alloy_eips::eip8141::Frame,
+        host: &mut DogeOSHost<'_>,
+    ) {
+        self.with_user(|user| user.frame_start(index, frame, host));
+    }
+
+    fn frame_end(
+        &mut self,
+        index: usize,
+        receipt: &alloy_eips::eip8141::FrameReceipt,
+        output: &alloy_primitives::Bytes,
+        stop: InstrStop,
+        host: &mut DogeOSHost<'_>,
+    ) {
+        self.with_user(|user| user.frame_end(index, receipt, output, stop, host));
+    }
+
+    fn frame_transaction_end(
+        &mut self,
+        result: &evm2::TxResult<DogeOSTypes>,
+        host: &mut DogeOSHost<'_>,
+    ) {
+        self.with_user(|user| user.frame_transaction_end(result, host));
+    }
+
     fn selfdestruct(
         &mut self,
         contract: &Address,
