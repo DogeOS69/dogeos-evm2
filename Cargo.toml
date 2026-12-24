@@ -11,13 +11,14 @@ repository = "https://github.com/DogeOS69/dogeos-evm2"
 alloy-consensus = { version = "=2.9.0", default-features = false }
 alloy-eips = { version = "=2.9.0", default-features = false }
 alloy-primitives = { version = "=1.8.1", default-features = false }
-# Pin the checked CREATE patch on hegota-devnet-1 and its matching macros.
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "f69a3eed6ee89b3f48140b9f37e5a9c1d6ee25a9", default-features = false }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "f69a3eed6ee89b3f48140b9f37e5a9c1d6ee25a9" }
-reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "f4d995ad57e4acbe8baae54ab2740e29837e2289", default-features = false, optional = true }
+# Pin the checked CREATE and frame fee patches with matching macros.
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "ce36435fd5cffa09266623cc17e0b9981a9ac6f5", default-features = false }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "ce36435fd5cffa09266623cc17e0b9981a9ac6f5" }
+reth-evm = { git = "https://github.com/DogeOS69/reth", rev = "c6ed79ba2b93ec896c44703c3c06d84492d42f07", default-features = false, optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 
 [dev-dependencies]
+lean_sphincs = { git = "https://github.com/leanEthereum/leanVM", rev = "9e2be15fa108cebd2b374f20e7e5955af6cacdbf", features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -70,6 +71,14 @@ alloy-transport-ipc = { git = "https://github.com/Rimeeeeee/alloy", rev = "c0455
 alloy-transport-ws = { git = "https://github.com/Rimeeeeee/alloy", rev = "c0455bf16389f50c80c8e48e381cc19476c150f5" }
 alloy-tx-macros = { git = "https://github.com/Rimeeeeee/alloy", rev = "c0455bf16389f50c80c8e48e381cc19476c150f5" }
 
+# Unify reth-core's original interpreter source with the DogeOS fee-hook patch.
 [patch."https://github.com/Rimeeeeee/evm2"]
-evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "f69a3eed6ee89b3f48140b9f37e5a9c1d6ee25a9" }
-evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "f69a3eed6ee89b3f48140b9f37e5a9c1d6ee25a9" }
+evm2 = { git = "https://github.com/DogeOS69/evm2", rev = "ce36435fd5cffa09266623cc17e0b9981a9ac6f5" }
+evm2-macros = { git = "https://github.com/DogeOS69/evm2", rev = "ce36435fd5cffa09266623cc17e0b9981a9ac6f5" }
+
+# Keep the real leanSPHINCS signing test fast in debug builds.
+[profile.test.package.lean_sphincs]
+opt-level = 3
+
+[profile.test.package.keccak256]
+opt-level = 3
