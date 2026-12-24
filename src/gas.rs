@@ -16,6 +16,12 @@ pub const fn version(spec: DogeOSSpecId, chain_id: u64) -> Version {
     // The source recognizes stored designations when calling accounts and checking senders
     // even though the Shanghai journal baseline predates authorization transactions.
     version.features.insert(EvmFeatures::EIP7702);
+    if matches!(
+        spec,
+        DogeOSSpecId::GALILEO | DogeOSSpecId::TSUKI | DogeOSSpecId::TSUKI_V2
+    ) {
+        version.features.insert(EvmFeatures::CHECK_CREATE_ENDOWMENT);
+    }
     if spec.enables(DogeOSSpecId::EUCLID) {
         version
             .gas_params
