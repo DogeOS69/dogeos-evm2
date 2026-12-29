@@ -1,10 +1,15 @@
 # Migration coverage
 
-The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a. The interpreter and instruction macro are pinned to [evm2](https://github.com/alloy-rs/evm2/tree/66687c18b34d3bdbb899f5eb7605070615c03475), commit 66687c18b34d3bdbb899f5eb7605070615c03475, the official Reth v2.11.0 release family.
+The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com/DogeOS69/dogeos-revm/tree/516ff663b2fb2503dba8ef6b0d667f16334ac05a), commit 516ff663b2fb2503dba8ef6b0d667f16334ac05a.
+
+The Kasei branch uses Hegotá devnet-1 with the DogeOS checked CREATE patch.
+The [manifest](../Cargo.toml) pins the interpreter, its macros, Alloy, EIPs,
+reth-core and the optional Reth integration. Consumers must repeat the root
+Cargo patches so these crates share the same transaction and interpreter types.
 
 | Source module | Adapter or evm2 entry point | Ported rules |
 | --- | --- | --- |
-| spec | src/spec.rs, src/builder.rs | Forks 1 through 9, case-sensitive names, Shanghai baseline, TsukiV2 as the default. The caller selects the active fork. |
+| spec | src/spec.rs, src/builder.rs | Forks 1 through 10, case-sensitive names, Shanghai baseline, TsukiV2 as the default. The caller selects the active fork. |
 | gas | src/gas.rs | Euclid adds the 25,000 authorization charge and 12,500 refund. Feynman adds the 21,000 calldata floor base and 10 gas per token, with one token for zero and four for nonzero bytes. Tsuki sets the 2²⁴ ordinary transaction cap. |
 | instructions | src/instructions.rs | Curie enables BASEFEE, TLOAD, TSTORE and MCOPY. Galileo enables CLZ. DIFFICULTY pushes zero, and SELFDESTRUCT halts as not activated. BLOCKHASH checks the last 256 ancestors, hashes the chain ID and number before Feynman, then uses the EIP-2935 ring buffer for 20 gas through Tsuki. The pre-TsukiV2 path warms the history account and, if account info already exposes an EIP-7702 designation, follows it. See [Historical BLOCKHASH on canonical DogeOS](#historical-blockhash-on-canonical-dogeos). TsukiV2 charges 120 gas total for a warm slot or 2,120 for a cold slot. It shares slot warmth with SLOAD and access lists, rolls it back with the enclosing frame, and leaves the history account's warmth alone. |
 | l1block | src/l1block.rs | Reads the active state overlay without warming the oracle or its slots. Carries forward pre-Curie calldata, Curie blob, Feynman compression-penalty, and Galileo compressed-size formulas. Caps the fee at 64 bits before Tsuki and 96 bits from Tsuki. |
@@ -22,7 +27,9 @@ The execution source is [DogeOS69/dogeos-revm at tsuki-v0.13](https://github.com
 
 The crate takes evm2 database and state-sink interfaces. A downstream block executor supplies the correct pre-state, canonical block environment, fork, transaction type, validated signer or aliased L1 sender, and original signed bytes and compression metadata. It runs the system calls at the chain's existing activation points and accepts state changes transaction by transaction. Ethereum blob transactions, sender recovery, L1-origin validation, compression, and system contract deployment are performed outside this adapter. Reth and stateless block verifier wiring belongs in the consuming repositories.
 
-## Reth v2.11.0 compatibility
+## Historical Reth v2.11.0 compatibility
+
+These pins and patch instructions apply only to the pre-Kasei release.
 
 The adapter targets the dependency family in official Reth v2.11.0 (upstream commit
 `b9abbcc1b982755baa9021e6874e2e58936ca65f`). It pins Alloy consensus/EIPs to 2.5.0
@@ -56,6 +63,8 @@ directly on pristine upstream v2.11.0
 feature must select the same tag and locked commit to share Reth trait and
 type identities. Reth remains outside the default and no-default-feature library
 build graphs.
+
+## Adapter interfaces
 
 `DogeOSEnvelope`, `DogeOSTransaction`, and `L1Message` implement Alloy `Transaction`.
 Ordinary envelopes delegate fee and authorization access to their consensus/lazy payloads.

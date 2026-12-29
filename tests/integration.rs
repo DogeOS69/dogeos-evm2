@@ -303,7 +303,11 @@ fn factory_honors_rpc_version_without_bypassing_value_guards() {
     let recipient = Address::repeat_byte(0x22);
     let beneficiary = Address::repeat_byte(0x33);
     // Exercise the historical fee check and TsukiV2's combined admission check.
-    for spec in [DogeOSSpecId::GALILEO, DogeOSSpecId::TSUKI_V2] {
+    for spec in [
+        DogeOSSpecId::GALILEO,
+        DogeOSSpecId::TSUKI_V2,
+        DogeOSSpecId::KASEI,
+    ] {
         for overflow in [false, true] {
             let mut db = InMemoryDB::default();
             db.insert_account_info(&caller, AccountInfo::default().with_nonce(3));
@@ -469,7 +473,11 @@ fn rpc_fee_and_top_up_flags_control_monetary_state_independently() {
             42_015,
         ),
     ];
-    for spec in [DogeOSSpecId::GALILEO, DogeOSSpecId::TSUKI_V2] {
+    for spec in [
+        DogeOSSpecId::GALILEO,
+        DogeOSSpecId::TSUKI_V2,
+        DogeOSSpecId::KASEI,
+    ] {
         for (name, fees, top_up, initial, overflow, stop, final_caller, final_beneficiary) in cases
         {
             let mut db = InMemoryDB::default();

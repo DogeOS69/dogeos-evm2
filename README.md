@@ -2,6 +2,20 @@
 
 DogeOS execution rules on the evm2 interpreter. The fork selector starts from Shanghai and applies the historical DogeOS rules through TsukiV2. The block executor supplies the active fork, authenticated sender, original signed transaction encoding, and fork-specific compression inputs.
 
+## Kasei experiment branch
+
+`codex/kasei-experiment` uses Reth `hegota-devnet-1`
+at `5e8d676ad52e5846bf3775040c1975576bb1d055` with the signing fix
+from [Reth #29405](https://github.com/paradigmxyz/reth/pull/29405). The upstream HASCLAIM
+fix applies to both execution and inspection. Its `reth` feature pins
+`DogeOS69/reth` at `5de3026630d8929f43e55b4cd55de41df7df740f`. Consumers must carry
+the matching root Cargo patches. No sibling checkout is required.
+
+The selector recognizes `DogeOSSpecId::KASEI` (numeric ID 10, name `kasei`) as
+a boundary after TsukiV2. It currently inherits TsukiV2 execution rules. The default
+remains TsukiV2; Kasei opcodes, precompiles, frame transactions and gas rules are
+separate implementation work.
+
 ## Integration
 
 The example uses an in-memory database and a synthetic recovered transaction. Its inputs demonstrate the API. A block executor supplies authoritative state and the original transaction bytes.
@@ -78,7 +92,10 @@ fn main() -> HandlerResult<()> {
 
 See the [migration coverage](docs/migration.md) for source mapping, integration details, and upstream limitations.
 
-## Reth v2.11.0 integration
+## Historical Reth v2.11.0 integration
+
+The following records the pre-Kasei baseline. Current experimental source pins
+are listed above and in Cargo.toml.
 
 The adapter pins evm2 and its macros to the Reth v2.11.0 release revision
 `66687c18b34d3bdbb899f5eb7605070615c03475`, with Alloy consensus/EIPs 2.5.0 and
