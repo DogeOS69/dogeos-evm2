@@ -22,6 +22,15 @@ impl EvmTypesHost for DogeOSTypes {
     type TxResultExt = ();
     type BlockEnvExt = DogeOSBlockExt;
     type Host<'a> = Evm<'a, Self>;
+
+    fn delegation_resolves_to_empty_code(
+        evm: &Evm<'_, Self>,
+        target: &alloy_primitives::Address,
+    ) -> bool {
+        // Use the active DogeOS registry, including the native transfer address.
+        // Keep the historical delegation behavior until Kasei activates.
+        evm.feature(EvmFeatures::EIP8141) && evm.precompiles().contains(target)
+    }
 }
 
 /// Represents the presence of the post-Merge header field. evm2 itself stores a concrete value.
@@ -57,14 +66,16 @@ pub struct DogeOSConfig<const BASE: u32, const FORK: u32>;
 
 impl<const BASE: u32, const FORK: u32> EvmConfig<DogeOSTypes> for DogeOSConfig<BASE, FORK> {
     const BASE_SPEC_ID: SpecId = SpecId::try_from_u32(BASE).unwrap();
-    const OPCODE_CONFIG: &'static OpcodeConfig<DogeOSTypes> =
-        &if FORK >= DogeOSSpecId::GALILEO as u32 {
-            instructions::opcode_config::<Self, true, true>()
-        } else if FORK >= DogeOSSpecId::CURIE as u32 {
-            instructions::opcode_config::<Self, true, false>()
-        } else {
-            instructions::opcode_config::<Self, false, false>()
-        };
+    const OPCODE_CONFIG: &'static OpcodeConfig<DogeOSTypes> = &if FORK >= DogeOSSpecId::KASEI as u32
+    {
+        instructions::opcode_config::<Self, true, true, true>()
+    } else if FORK >= DogeOSSpecId::GALILEO as u32 {
+        instructions::opcode_config::<Self, true, true, false>()
+    } else if FORK >= DogeOSSpecId::CURIE as u32 {
+        instructions::opcode_config::<Self, true, false, false>()
+    } else {
+        instructions::opcode_config::<Self, false, false, false>()
+    };
 }
 
 impl EvmConfigSelector<DogeOSTypes> for DogeOSConfigSelector {
@@ -72,7 +83,9 @@ impl EvmConfigSelector<DogeOSTypes> for DogeOSConfigSelector {
 
     fn execution_config(spec: DogeOSSpecId) -> ExecutionConfig<DogeOSTypes> {
         const SHANGHAI: u32 = SpecId::SHANGHAI as u32;
-        let config = if spec.enables(DogeOSSpecId::GALILEO) {
+        let config = if spec.enables(DogeOSSpecId::KASEI) {
+            ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::KASEI as u32 }>>()
+        } else if spec.enables(DogeOSSpecId::GALILEO) {
             ExecutionConfig::for_config::<DogeOSConfig<SHANGHAI, { DogeOSSpecId::GALILEO as u32 }>>(
             )
         } else if spec.enables(DogeOSSpecId::CURIE) {
@@ -113,7 +126,8 @@ impl DogeOSFactory {
     ///
     /// Start from [`Self::execution_config`] for `spec`, then adjust the runtime version for
     /// simulations. The supplied version's chain ID, gas parameters, limits and RPC control
-    /// flags are preserved. The fork's opcode table, registry and precompiles always come from
+    /// flags are preserved except that Kasei frame transactions cannot carry blobs.
+    /// The fork's opcode table, registry and precompiles always come from
     /// the DogeOS selector; protocol feature bits must still match that fork.
     ///
     /// # Panics
@@ -125,8 +139,11 @@ impl DogeOSFactory {
         spec: DogeOSSpecId,
         block: DogeOSBlockEnv,
         database: impl DynDatabase + 'db,
-        version: Version,
+        mut version: Version,
     ) -> DogeOSEvm<'db> {
+        if spec.enables(DogeOSSpecId::KASEI) {
+            version.max_blobs_per_tx = 0;
+        }
         // These are runtime controls, rather than changes to the inherited protocol rules.
         let rpc_controls = EvmFeatures::TX_CHAIN_ID_CHECK
             | EvmFeatures::NONCE_CHECK
