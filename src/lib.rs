@@ -2,7 +2,7 @@
 //! DogeOS execution rules on the evm2 interpreter.
 //!
 //! Use [DogeOSFactory] to select a fork and attach a database, [DogeOSTransaction] for ordinary
-//! transactions and L1 messages, and [execute_dogeos_system_call] for protocol calls.
+//! transactions, Kasei frames and L1 messages, and [execute_dogeos_system_call] for protocol calls.
 //! The returned evm2 transaction handle exposes the result and pending state changes.
 //!
 //! The integration example is also available in the repository README.
@@ -26,7 +26,9 @@ mod system_call;
 pub mod transaction;
 mod value_guard;
 
-pub use alloy_consensus::{TxEip1559, TxEip2930, TxEip7702, TxLegacy, transaction::Recovered};
+pub use alloy_consensus::{
+    TxEip1559, TxEip2930, TxEip7702, TxEip8141, TxLegacy, transaction::Recovered,
+};
 pub use alloy_primitives as primitives;
 pub use builder::{
     DogeOSBlockEnv, DogeOSBlockExt, DogeOSConfigSelector, DogeOSFactory, DogeOSMessageExt,
